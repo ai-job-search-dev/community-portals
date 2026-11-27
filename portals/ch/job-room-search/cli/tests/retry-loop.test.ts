@@ -104,16 +104,31 @@ describe("retry loop", () => {
   });
 
   test("every request carries an AbortSignal with the 15s timeout", async () => {
+    // Stub AbortSignal.timeout so the duration itself is asserted. Reading it
+    // back off a live signal is not possible, so without this the test could
+    // only prove that some signal was passed, whatever its timeout.
+    const realTimeout = AbortSignal.timeout;
+    const timeoutsRequested: number[] = [];
+    AbortSignal.timeout = ((ms: number) => {
+      timeoutsRequested.push(ms);
+      return realTimeout.call(AbortSignal, ms);
+    }) as typeof AbortSignal.timeout;
+
     let seenSignal: AbortSignal | null = null;
     globalThis.fetch = (async (_url: string, init: RequestInit) => {
       seenSignal = (init.signal as AbortSignal) ?? null;
       return new Response("[]", { status: 200 });
     }) as unknown as typeof globalThis.fetch;
 
-    await getJson("https://www.job-room.ch/jobadservice/api/jobAdvertisements/x");
+    try {
+      await getJson("https://www.job-room.ch/jobadservice/api/jobAdvertisements/x");
+    } finally {
+      AbortSignal.timeout = realTimeout;
+    }
 
     expect(seenSignal).toBeInstanceOf(AbortSignal);
     expect(seenSignal!.aborted).toBe(false);
+    expect(timeoutsRequested).toEqual([15000]);
   });
 
   test("the identifying User-Agent is sent, not a browser string", async () => {

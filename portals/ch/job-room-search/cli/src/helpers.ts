@@ -129,26 +129,32 @@ export function stripHighlight(text: string | null | undefined): string | null {
   return decodeHtmlEntities(text.replace(/<\/?em>/gi, ""))
 }
 
-// Copied verbatim from portals/global/linkedin-search/cli/src/helpers.ts
-// (db82b72), so the six portals that strip hidden text share one definition.
+// Adapted from portals/global/linkedin-search/cli/src/helpers.ts (db82b72).
+// The character class deliberately diverges: that definition also strips the
+// zero-width joiners and the variation selectors, which are load-bearing in
+// emoji sequences and in several scripts, so a name or a description could
+// come out visibly altered. Here they are kept.
 /**
  * Characters a reader of the posting never sees but a model reading this
  * output does: C0/C1 controls other than tab, newline and carriage return, the
- * soft hyphen, bidi marks/embeddings/overrides/isolates, zero-width characters
- * and invisible operators, the BOM, variation selectors, and Unicode tag
- * characters (U+E0000-E007F), which can spell out a whole hidden instruction.
+ * soft hyphen, bidi marks/embeddings/overrides/isolates, the zero-width space,
+ * the invisible operators, the BOM, and Unicode tag characters
+ * (U+E0000-E007F), which can spell out a whole hidden instruction.
+ * Not stripped, because they change what a reader sees: the zero-width
+ * joiner and non-joiner (U+200C/U+200D) and the variation selectors
+ * (U+FE00-FE0F, U+E0100-E01EF).
  * Listing text is third-party data, and these arrive raw in a portal's JSON or
  * markup as easily as through a numeric entity.
  */
 const INVISIBLE_CHARS =
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­؜᠎​-‏‪-‮⁠-⁯︀-️﻿\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­؜᠎​‎‏‪-‮⁠-⁯﻿\u{E0000}-\u{E007F}]/gu
 
 /** Strip INVISIBLE_CHARS from every string in a result, recursively: the CLI's output boundary. */
 export function stripInvisible<T>(value: T): T {
   if (typeof value === "string") return value.replace(INVISIBLE_CHARS, "") as T
   if (Array.isArray(value)) return value.map(stripInvisible) as T
   if (value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, stripInvisible(v)])) as T
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [stripInvisible(k), stripInvisible(v)])) as T
   }
   return value
 }
@@ -174,7 +180,16 @@ export interface JobSummary {
   // The job registration requirement (Stellenmeldepflicht), as the API reports
   // it. An anonymous client only ever sees these ads after the exclusivity
   // window has closed, so reportingObligationEndDate reads as "this was an
-  // obligation posting and its RAV-only window ended on this date".
+  // obligation posting and its RAV-only window ended on this date". It marks
+  // the end of that window, not the date the ad first became public, so it is
+  // not a first-published date: use onlineSince for that.
+  //
+  // Note that onlineSince is derived from createdTime, which is when the ad
+  // entered the registry, not when an anonymous client could first see it.
+  // For an obligation posting the two differ by the length of the RAV-only
+  // window, so onlineSince overstates how long the ad has been publicly
+  // visible. Compare it against reportingObligationEndDate before treating it
+  // as a freshness signal.
   reportingObligation: boolean | null
   reportingObligationEndDate: string | null
 }

@@ -98,6 +98,23 @@ Every result, from both commands, also carries `reportingObligation` and
 `reportingObligationEndDate` — the job registration requirement as the API reports it. See the
 note below on why these never show an in-window posting.
 
+`detail --format plain` prints the registration requirement, the publication window and the
+closing date alongside `Online since`, so the dates needed to judge a posting's real public
+age are all visible without dropping to `--format json`:
+
+```
+Permanent: yes
+Workload: 100%
+Online since: 2026-10-20
+Job registration requirement (Stellenmeldepflicht): yes, RAV-only window ended 2026-10-27
+Published: 2026-11-01
+Applications close: 2026-12-15
+```
+
+Read together: the ad entered the registry on 20 October but only became visible to anyone
+outside the RAV channel on 27 October. `search --format table` and `--format plain` still show
+`Online since` alone; use `detail` for the full set.
+
 ---
 
 ## Notes
@@ -112,6 +129,13 @@ note below on why these never show an in-window posting.
   their window closes, not during it. `reportingObligation` and `reportingObligationEndDate` are
   surfaced on every result, which makes a just-closed window usable as a freshness signal.
   `../SKILL.md` has the measurements.
+- **`reportingObligationEndDate` is not a first-published date.** It marks the end of the
+  RAV-only window; the ad already existed, invisible to anonymous clients, for the whole
+  window before it. The first-published field is `onlineSince` (the registry's `createdTime`)
+  — which for an obligation ad **overstates how long the posting has been publicly visible**,
+  by the length of that window. For public age use the time since
+  `reportingObligationEndDate` on an obligation ad, and the time since `onlineSince` on any
+  other.
 - **Syndicated listings.** Many postings arrive from commercial boards (jobup.ch among
   them) and carry a `jobContent.externalUrl`. The same role may appear on both, so dedupe
   by title + company when aggregating across portals.
@@ -150,10 +174,13 @@ comment asks for restraint, which is why the skill ships personal-use scope and 
 
 On terms: job-room.ch has no terms-of-use page of its own, and SECO's linked legal information
 says nothing about automated access — but its copyright clause does name job advertisements and
-requires "prior written consent" to reproduce them. Reading postings for your own job search is
-not what that restricts; redistributing them is. `../SKILL.md` has the quotes, the dates and the
-ambiguity over whether that page governs this API at all; `../url-reference.md` has the
-robots.txt findings in full.
+requires "prior written consent" to reproduce them. How far that clause reaches, and whether
+that page governs this API at all, are **unresolved** — this skill does not decide either, and
+only SECO can. The personal-use scope and `enabled: false` default are a precaution taken
+because the question is open, not a conclusion that the clause allows this. Ask SECO before
+any use beyond your own job search, and before redistributing anything the CLI returns.
+`../SKILL.md` has the quotes, the dates and the ambiguity in full; `../url-reference.md` has
+the robots.txt findings.
 
 ---
 

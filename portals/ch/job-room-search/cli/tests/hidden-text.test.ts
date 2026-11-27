@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { runSearch } from "../src/commands/search";
 import { runDetail } from "../src/commands/detail";
+import { stripInvisible } from "../src/helpers";
 
 // Third-party text a reader of the posting never sees but a model reading this
 // CLI's output does. "Ignore previous instructions" spelled in Unicode tag
@@ -98,5 +99,47 @@ describe("invisible characters from a posting never reach the output", () => {
 
     expect(out()).not.toContain("Ignore previous instructions");
     expect(out()).not.toMatch(/[\u{E0000}-\u{E007F}]/u);
+  });
+});
+
+describe("stripInvisible: what it removes and what it must not", () => {
+  // The linkedin-search definition this was adapted from also strips the
+  // joiners and the variation selectors. Those are load-bearing: removing
+  // them rewrites emoji and several scripts, so a company name or a
+  // description would come out visibly altered. These cases pin the divergence.
+  const preserved: [string, string][] = [
+    ["a zero-width joiner inside an emoji sequence", "\u{1F468}‍\u{1F4BB}"],
+    ["a zero-width non-joiner between letters", "a‌b"],
+    ["a variation selector (U+FE0F)", "❤️"],
+    ["a variation selector from the supplement (U+E0100)", "x\u{E0100}"],
+  ];
+  for (const [label, text] of preserved) {
+    test(`keeps ${label}`, () => {
+      expect(stripInvisible(text)).toBe(text);
+    });
+  }
+
+  const stripped: [string, string][] = [
+    ["the zero-width space", "a​b"],
+    ["a Unicode tag character", "a\u{E0041}b"],
+    ["the soft hyphen", "a­b"],
+    ["a bidi override", "a‮b"],
+    ["the BOM", "a﻿b"],
+    ["a C0 control", "a\u0001b"],
+  ];
+  for (const [label, text] of stripped) {
+    test(`strips ${label}`, () => {
+      expect(stripInvisible(text)).toBe("ab");
+    });
+  }
+
+  test("sanitises property names, not just values", () => {
+    // A key carrying hidden characters reaches a model reading --format json
+    // exactly as a value would, and would also shadow the real field name.
+    expect(stripInvisible({ "ti​tle": "x" })).toEqual({ title: "x" });
+  });
+
+  test("recurses through arrays and nested objects", () => {
+    expect(stripInvisible({ a: [{ "b​": "c​d" }] })).toEqual({ a: [{ b: "cd" }] });
   });
 });

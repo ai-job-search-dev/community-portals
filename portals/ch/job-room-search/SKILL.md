@@ -57,6 +57,14 @@ What the CLI *can* do with it: `reportingObligation` and `reportingObligationEnd
 surfaced on every result, so a recently closed window is visible as a freshness signal — an
 obligation ad whose window ended yesterday has only just become open to everyone.
 
+Read that date for what it is. `reportingObligationEndDate` marks the **end of the RAV-only
+window**, not the date the ad was first published; the ad existed, unseen by anonymous
+clients, for the whole window before it. The first-published field is `onlineSince` (the
+registry's `createdTime`) — and for an obligation ad that one runs the other way, overstating
+how long the posting has been *publicly* visible by the length of the window. Neither field
+alone gives public age: for an obligation ad it is the time since
+`reportingObligationEndDate`, and for an ordinary ad it is the time since `onlineSince`.
+
 Practical consequence: it is still worth running — it carries public-sector and RAV-channel
 postings that commercial boards do not, and it is free and unauthenticated — but run it
 *alongside* jobup.ch and LinkedIn rather than ahead of them in the expectation of exclusivity.
@@ -203,11 +211,17 @@ All errors are written to **stderr** as `{ "error": "...", "code": "..." }` and 
   as its legal information and the page's own "Supported browsers" section names
   `www.job-room.ch`. So whether it governs this API is genuinely unclear.
 
-  Practical reading: **reading** postings for your own job search is not what the copyright
-  clause restricts; **reproducing or redistributing** them is, and that needs prior written
-  consent. There is no clause granting automated access either, so treat the silence as absence
-  of permission rather than permission. That, with the robots.txt comment above, is why this
-  skill ships personal-use scope and `enabled: false`. Commercial or bulk use: ask SECO first.
+  **This is unresolved, and this skill does not resolve it.** Whether that clause reaches a
+  personal job search, and whether the page governs this API at all, are both open questions
+  that only SECO can answer. What can be said without guessing: the clause names job
+  advertisements and requires prior written consent to reproduce them, and no clause anywhere
+  grants automated access, so the silence is an absence of permission rather than a permission.
+
+  How this skill behaves given that: it ships personal-use scope and `enabled: false`, which,
+  with the robots.txt comment above, keeps it well inside whatever the answer turns out to be.
+  That is a precaution, not a finding that the clause permits what the skill does.
+  **Before any use beyond your own job search — and before redistributing anything it
+  returns — ask SECO.**
 - Many listings **syndicate from other Swiss job boards** (most commonly jobup.ch, or
   direct employer career pages) — see `jobContent.externalUrl` in `detail` output. The
   same role may be independently discoverable on the origin site; dedupe on
