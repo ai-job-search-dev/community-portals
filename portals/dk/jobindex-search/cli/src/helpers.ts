@@ -403,25 +403,15 @@ export function extractDivContent(html: string, className: string, tag = "div"):
   const open = openRe.exec(html)
   if (!open) return null
 
-  let i = open.index + open[0].length
+  const start = open.index + open[0].length
+  const tagRe = new RegExp(`<(/?)${tag}\\b`, 'gi')
+  tagRe.lastIndex = start
   let depth = 1
-
-  while (depth > 0 && i < html.length) {
-    const nextOpen = html.indexOf(`<${tag}`, i)
-    const nextClose = html.indexOf(`</${tag}>`, i)
-
-    if (nextClose === -1) return null
-
-    if (nextOpen !== -1 && nextOpen < nextClose) {
-      depth++
-      i = nextOpen + tag.length + 1
-    } else {
-      depth--
-      i = nextClose + tag.length + 3
-    }
+  for (let m = tagRe.exec(html); m; m = tagRe.exec(html)) {
+    depth += m[1] ? -1 : 1
+    if (depth === 0) return html.slice(start, m.index)
   }
-
-  return html.slice(open.index + open[0].length, i - tag.length - 3)
+  return null
 }
 
 export function parseHitCount(html: string): number {
