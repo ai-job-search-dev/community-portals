@@ -3,9 +3,9 @@ name: Mascot formation
 on:
   push:
     branches: [main]
-    paths: ["portals/**", "assets/mascot/**", "tools/build_formation.py"]
+    paths: ["portals/**", "assets/mascot/**"]
   pull_request:
-    paths: ["portals/**", "assets/mascot/**", "tools/build_formation.py"]
+    paths: ["portals/**", "assets/mascot/**"]
 
 permissions:
   contents: read

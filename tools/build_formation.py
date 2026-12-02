@@ -33,7 +33,6 @@ UNKNOWN = {
     "body": None,
     "wing": None,
     "flag": ["ooooooo", "owwwwwo", "owwwwwo", "owwwwwo", "ooooooo"],
-    "colors": {},
 }
 
 
@@ -44,11 +43,7 @@ def mascot_dir(root: Path) -> Path:
 def rank_countries(portals: Path) -> list[tuple[str, int]]:
     counts = []
     for country in sorted(portals.iterdir()) if portals.is_dir() else []:
-        if (
-            not country.is_dir()
-            or country.name == "global"
-            or country.name.startswith(".")
-        ):
+        if not country.is_dir() or country.name == "global":
             continue
         n = sum(
             1 for p in country.iterdir() if p.is_dir() and p.name.endswith("-search")
@@ -95,7 +90,12 @@ def _rgb(value: str) -> tuple[int, int, int]:
 
 
 def load_wingmen(path: Path) -> dict:
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as err:
+        raise SystemExit(f"wingmen.json: not valid JSON: {err}")
+    if not isinstance(data, dict):
+        raise SystemExit("wingmen.json: must be an object keyed by country code")
     for country, style in data.items():
         try:
             _rgb(style["body"])
@@ -131,27 +131,22 @@ def build(root: Path) -> int:
             gif.seek(i)
             pip.append(gif.convert("RGBA").crop(CROP))
 
-    cache = {}
-
     def sprite(style, frame, scale):
-        key = (style.get("body"), style.get("wing"), frame, scale)
-        if key not in cache:
-            img = pip[frame].copy()
-            if style.get("body"):
-                body, wing = _rgb(style["body"]), _rgb(style["wing"])
-                img.putdata(
-                    [
-                        (*body, a)
-                        if (r, g, b) == PIP_BODY
-                        else (*wing, a)
-                        if (r, g, b) == PIP_WING
-                        else (r, g, b, a)
-                        for r, g, b, a in img.get_flattened_data()
-                    ]
-                )
-            size = (round(img.width * scale), round(img.height * scale))
-            cache[key] = img.resize(size, Image.NEAREST)
-        return cache[key]
+        img = pip[frame].copy()
+        if style.get("body"):
+            body, wing = _rgb(style["body"]), _rgb(style["wing"])
+            img.putdata(
+                [
+                    (*body, a)
+                    if (r, g, b) == PIP_BODY
+                    else (*wing, a)
+                    if (r, g, b) == PIP_WING
+                    else (r, g, b, a)
+                    for r, g, b, a in img.get_flattened_data()
+                ]
+            )
+        size = (round(img.width * scale), round(img.height * scale))
+        return img.resize(size, Image.NEAREST)
 
     styles = []
     for country, _ in ranking:
@@ -175,9 +170,8 @@ def build(root: Path) -> int:
             canvas.alpha_composite(
                 sprite(style, (f + 2 * i + 1) % len(pip), scale), (x, y)
             )
-            fx = round((x + 196 * scale) / CELL) * CELL
-            fy = round((y + 250 * scale) / CELL) * CELL
-            colors = {**BASE_COLORS, **style["colors"]}
+            fx, fy = round(x + 196 * scale), round(y + 250 * scale)
+            colors = {**BASE_COLORS, **style.get("colors", {})}
             for row, line in enumerate(style["flag"]):
                 for col, ch in enumerate(line):
                     x0, y0 = fx + col * CELL, fy + row * CELL
@@ -192,14 +186,16 @@ def build(root: Path) -> int:
     boxes = [fr.getbbox() for fr in frames]
     pad = 2 * CELL
     box = (
-        max(0, min(b[0] for b in boxes) - pad),
-        max(0, min(b[1] for b in boxes) - pad),
-        min(WIDTH, max(b[2] for b in boxes) + pad),
-        min(HEIGHT, max(b[3] for b in boxes) + pad),
+        min(b[0] for b in boxes) - pad,
+        min(b[1] for b in boxes) - pad,
+        max(b[2] for b in boxes) + pad,
+        max(b[3] for b in boxes) + pad,
     )
     frames = [fr.crop(box) for fr in frames]
 
-    palette = sorted({px[:3] for fr in frames for px in fr.get_flattened_data() if px[3] >= 128})
+    palette = sorted(
+        {px[:3] for fr in frames for px in fr.get_flattened_data() if px[3] >= 128}
+    )
     if len(palette) > 255:
         raise SystemExit(
             f"formation uses {len(palette)} colors; a GIF holds 255 plus transparency"
@@ -210,7 +206,9 @@ def build(root: Path) -> int:
     for fr in frames:
         p = Image.new("P", fr.size)
         p.putpalette(flat)
-        p.putdata([index[px[:3]] if px[3] >= 128 else 0 for px in fr.get_flattened_data()])
+        p.putdata(
+            [index[px[:3]] if px[3] >= 128 else 0 for px in fr.get_flattened_data()]
+        )
         indexed.append(p)
     indexed[0].save(
         mascot / "formation.gif",

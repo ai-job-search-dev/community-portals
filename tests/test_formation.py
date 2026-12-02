@@ -29,14 +29,13 @@ WINGMEN = {
 def make_root(countries, wingmen=WINGMEN):
     root = Path(tempfile.mkdtemp())
     for country, count in countries.items():
-        (root / "portals" / country).mkdir(parents=True)
+        (root / "portals" / country / "notes").mkdir(parents=True)
         for i in range(count):
             (root / "portals" / country / f"board{i}-search").mkdir()
     mascot = root / "assets" / "mascot"
     mascot.mkdir(parents=True)
     (mascot / "wingmen.json").write_text(json.dumps(wingmen), encoding="utf-8")
-    if (MASCOT / "pip_flight_loop.gif").exists():
-        shutil.copy(MASCOT / "pip_flight_loop.gif", mascot)
+    shutil.copy(MASCOT / "pip_flight_loop.gif", mascot)
     return root
 
 
@@ -128,8 +127,20 @@ class FormationBuildTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         with Image.open(root / "assets" / "mascot" / "formation.gif") as im:
             colors = {rgb for _, rgb in im.convert("RGB").getcolors(4096)}
-        self.assertIn((0xC8, 0x10, 0x2E), colors)
+        self.assertIn((0x8E, 0x0C, 0x20), colors)
         self.assertNotIn((0xB9, 0xBE, 0xC3), colors)
+
+    def test_build_accepts_flag_without_extra_colors(self):
+        plain = {"dk": {k: v for k, v in WINGMEN["dk"].items() if k != "colors"}}
+        plain["dk"]["flag"] = ["ooooooo", "owwwwwo", "owwwwwo", "owwwwwo", "ooooooo"]
+        _, result = self.build({"dk": 1}, plain)
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_build_rejects_non_object_wingmen(self):
+        _, result = self.build({"dk": 1}, [])
+        self.assertEqual(1, result.returncode)
+        self.assertIn("wingmen.json", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_build_is_deterministic(self):
         root, first = self.build({"dk": 4})
