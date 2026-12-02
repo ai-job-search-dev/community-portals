@@ -58,7 +58,11 @@ def rank_countries(portals: Path) -> list[tuple[str, int]]:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes() if path.exists() else b"").hexdigest()
+    try:
+        data = path.read_bytes()
+    except OSError:
+        data = b""
+    return hashlib.sha256(data).hexdigest()
 
 
 def expected_manifest(root: Path) -> dict:
@@ -87,8 +91,9 @@ def check(root: Path) -> int:
         print("Mascot formation is up to date.")
     else:
         print(
-            "::warning file=assets/mascot/formation.json::The mascot formation is out of date "
-            f"with portals/, wingmen.json or its builder. Optional: regenerate it with `{REGENERATE}`. "
+            "::warning file=assets/mascot/formation.json::formation.gif no longer matches "
+            "portals/, wingmen.json, Pip or the builder, or was edited by hand. "
+            f"Optional: regenerate it with `{REGENERATE}`. "
             "If you skip it, a maintainer will."
         )
     return 0

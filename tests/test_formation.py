@@ -109,6 +109,13 @@ class FormationCheckTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("::warning", result.stdout)
 
+    def test_check_warns_when_pip_changes(self):
+        write_manifest(self.root, [("dk", 4), ("de", 2), ("se", 2)])
+        (self.root / "assets" / "mascot" / "pip_flight_loop.gif").write_bytes(b"GIF89a")
+        result = run(self.root, "--check")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("::warning", result.stdout)
+
     def test_check_warns_when_manifest_missing(self):
         result = run(self.root, "--check")
         self.assertEqual(0, result.returncode, result.stderr)

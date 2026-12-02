@@ -10,7 +10,7 @@
     }
   ],
   "sha256": {
-    "build_formation.py": "e32f500cf7908748416770be80bbe625f967ea725608cd4558f820496043c2e0",
+    "build_formation.py": "8cf44086e97b48e5cf0f71ecc396e7b9fd5150ba4fb7f5e6ce3003954ea33c42",
     "formation.gif": "0e8b809246d5524e3cc0f9bb5f33ff35ad4de8e35c795a018fb8f0febdc899e9",
     "pip_flight_loop.gif": "14db7f7c4f3919a0b6f18add023c53941582a32f51645eb3b84ddebedf1830c3",
     "wingmen.json": "602ad532e2eb04311a0bb089443cb7c25b17e7d9c6dee5f98163ae87f0c9ae67"
