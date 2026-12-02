@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/mascot/formation.gif" alt="Pip, the courier bird, leading a formation of community wingmen, one per country" width="560">
+  <img src="assets/mascot/formation.gif" alt="Pip, the courier bird, leading a formation of community wingmen, one per country">
 </p>
 
 # AI Job Search: Community Portals

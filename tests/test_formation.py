@@ -115,12 +115,21 @@ class FormationBuildTests(unittest.TestCase):
         gif = root / "assets" / "mascot" / "formation.gif"
         self.assertLessEqual(gif.stat().st_size, 150_000)
         with Image.open(gif) as im:
-            self.assertEqual((640, 360), im.size)
+            self.assertLessEqual(im.size[0], 640)
+            self.assertLessEqual(im.size[1], 360)
             self.assertEqual(6, im.n_frames)
             self.assertEqual(110, im.info["duration"])
             self.assertEqual(0, im.info["loop"])
             self.assertIn("transparency", im.info)
         self.assertNotIn("::warning", run(root, "--check").stdout)
+
+    def test_build_flies_only_real_countries(self):
+        root, result = self.build({"dk": 1})
+        self.assertEqual(0, result.returncode, result.stderr)
+        with Image.open(root / "assets" / "mascot" / "formation.gif") as im:
+            colors = {rgb for _, rgb in im.convert("RGB").getcolors(4096)}
+        self.assertIn((0xC8, 0x10, 0x2E), colors)
+        self.assertNotIn((0xB9, 0xBE, 0xC3), colors)
 
     def test_build_is_deterministic(self):
         root, first = self.build({"dk": 4})

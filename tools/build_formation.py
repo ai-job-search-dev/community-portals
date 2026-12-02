@@ -1,7 +1,7 @@
 """Build or check the community wingman formation GIF.
 
 Pip leads; every country under portals/ flies as a wingman in its national
-colors, ranked by how many portals it has. Empty slots fly as gray open birds.
+colors, ranked by how many portals it has. The GIF is cropped to the birds.
 Pip is vendored verbatim from ai-job-search-dev/ai-job-search@09f0417d
 (assets/mascot/pip_flight_loop.gif).
 
@@ -29,12 +29,6 @@ PIP_SCALE, PIP_X, MID_Y = 0.42, 450, 168
 PIP_BODY, PIP_WING = (0x2A, 0x9D, 0x8F), (0x1F, 0x6F, 0x65)
 FLAG_SIZE = (7, 5)
 BASE_COLORS = {"o": "#22333b", "w": "#ffffff"}
-OPEN = {
-    "body": "#b9bec3",
-    "wing": "#8a9096",
-    "flag": ["qqqqqqq", "qwwqwwq", "qwqqqwq", "qwwqwwq", "qqqqqqq"],
-    "colors": {"q": "#8a9096"},
-}
 UNKNOWN = {
     "body": None,
     "wing": None,
@@ -167,9 +161,7 @@ def build(root: Path) -> int:
                 file=sys.stderr,
             )
         styles.append(wingmen.get(country, UNKNOWN))
-    slots = max(6, math.ceil(len(styles) / 2) * 2)
-    styles += [OPEN] * (slots - len(styles))
-    ranks = slots // 2
+    ranks = max(1, math.ceil(len(styles) / 2))
     dy, dx = min(43, 132 / ranks), min(120, 330 / ranks)
     scale = 0.22 if ranks <= 3 else 0.19
 
@@ -196,6 +188,16 @@ def build(root: Path) -> int:
             sprite({}, f, PIP_SCALE), (PIP_X, round(MID_Y - 170 * PIP_SCALE))
         )
         frames.append(canvas)
+
+    boxes = [fr.getbbox() for fr in frames]
+    pad = 2 * CELL
+    box = (
+        max(0, min(b[0] for b in boxes) - pad),
+        max(0, min(b[1] for b in boxes) - pad),
+        min(WIDTH, max(b[2] for b in boxes) + pad),
+        min(HEIGHT, max(b[3] for b in boxes) + pad),
+    )
+    frames = [fr.crop(box) for fr in frames]
 
     palette = sorted({px[:3] for fr in frames for px in fr.getdata() if px[3] >= 128})
     if len(palette) > 255:
