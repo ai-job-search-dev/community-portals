@@ -146,7 +146,7 @@ def build(root: Path) -> int:
                         else (*wing, a)
                         if (r, g, b) == PIP_WING
                         else (r, g, b, a)
-                        for r, g, b, a in img.getdata()
+                        for r, g, b, a in img.get_flattened_data()
                     ]
                 )
             size = (round(img.width * scale), round(img.height * scale))
@@ -199,7 +199,7 @@ def build(root: Path) -> int:
     )
     frames = [fr.crop(box) for fr in frames]
 
-    palette = sorted({px[:3] for fr in frames for px in fr.getdata() if px[3] >= 128})
+    palette = sorted({px[:3] for fr in frames for px in fr.get_flattened_data() if px[3] >= 128})
     if len(palette) > 255:
         raise SystemExit(
             f"formation uses {len(palette)} colors; a GIF holds 255 plus transparency"
@@ -210,7 +210,7 @@ def build(root: Path) -> int:
     for fr in frames:
         p = Image.new("P", fr.size)
         p.putpalette(flat)
-        p.putdata([index[px[:3]] if px[3] >= 128 else 0 for px in fr.getdata()])
+        p.putdata([index[px[:3]] if px[3] >= 128 else 0 for px in fr.get_flattened_data()])
         indexed.append(p)
     indexed[0].save(
         mascot / "formation.gif",
