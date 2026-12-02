@@ -1,0 +1,13 @@
+{
+  "countries": [
+    {
+      "country": "dk",
+      "portals": 4
+    },
+    {
+      "country": "pl",
+      "portals": 1
+    }
+  ],
+  "wingmen_sha256": "602ad532e2eb04311a0bb089443cb7c25b17e7d9c6dee5f98163ae87f0c9ae67"
+}
