@@ -43,7 +43,11 @@ def mascot_dir(root: Path) -> Path:
 def rank_countries(portals: Path) -> list[tuple[str, int]]:
     counts = []
     for country in sorted(portals.iterdir()) if portals.is_dir() else []:
-        if not country.is_dir() or country.name == "global":
+        if (
+            not country.is_dir()
+            or country.name == "global"
+            or country.name.startswith(".")
+        ):
             continue
         n = sum(
             1 for p in country.iterdir() if p.is_dir() and p.name.endswith("-search")
@@ -53,15 +57,22 @@ def rank_countries(portals: Path) -> list[tuple[str, int]]:
     return sorted(counts, key=lambda c: (-c[1], c[0]))
 
 
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes() if path.exists() else b"").hexdigest()
+
+
 def expected_manifest(root: Path) -> dict:
-    wingmen = mascot_dir(root) / "wingmen.json"
+    mascot = mascot_dir(root)
     return {
         "countries": [
             {"country": c, "portals": n} for c, n in rank_countries(root / "portals")
         ],
-        "wingmen_sha256": hashlib.sha256(
-            wingmen.read_bytes() if wingmen.exists() else b""
-        ).hexdigest(),
+        "sha256": {
+            "build_formation.py": _sha256(Path(__file__)),
+            "formation.gif": _sha256(mascot / "formation.gif"),
+            "pip_flight_loop.gif": _sha256(mascot / "pip_flight_loop.gif"),
+            "wingmen.json": _sha256(mascot / "wingmen.json"),
+        },
     }
 
 
@@ -77,7 +88,7 @@ def check(root: Path) -> int:
     else:
         print(
             "::warning file=assets/mascot/formation.json::The mascot formation is out of date "
-            f"with portals/ or wingmen.json. Optional: regenerate it with `{REGENERATE}`. "
+            f"with portals/, wingmen.json or its builder. Optional: regenerate it with `{REGENERATE}`. "
             "If you skip it, a maintainer will."
         )
     return 0

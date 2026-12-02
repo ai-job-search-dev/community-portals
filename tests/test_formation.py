@@ -39,13 +39,20 @@ def make_root(countries, wingmen=WINGMEN):
     return root
 
 
+def sha256(path):
+    return hashlib.sha256(path.read_bytes() if path.exists() else b"").hexdigest()
+
+
 def write_manifest(root, ranking):
     mascot = root / "assets" / "mascot"
     manifest = {
         "countries": [{"country": c, "portals": n} for c, n in ranking],
-        "wingmen_sha256": hashlib.sha256(
-            (mascot / "wingmen.json").read_bytes()
-        ).hexdigest(),
+        "sha256": {
+            "build_formation.py": sha256(SCRIPT),
+            "formation.gif": sha256(mascot / "formation.gif"),
+            "pip_flight_loop.gif": sha256(mascot / "pip_flight_loop.gif"),
+            "wingmen.json": sha256(mascot / "wingmen.json"),
+        },
     }
     (mascot / "formation.json").write_text(json.dumps(manifest), encoding="utf-8")
 
@@ -59,7 +66,7 @@ def run(root, *args):
     )
 
 
-TREE = {"se": 2, "dk": 4, "de": 2, "global": 3, "xx": 0}
+TREE = {"se": 2, "dk": 4, "de": 2, "global": 3, "xx": 0, ".hidden": 1}
 
 
 class FormationCheckTests(unittest.TestCase):
@@ -95,6 +102,13 @@ class FormationCheckTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("::warning", result.stdout)
 
+    def test_check_warns_when_gif_changes(self):
+        write_manifest(self.root, [("dk", 4), ("de", 2), ("se", 2)])
+        (self.root / "assets" / "mascot" / "formation.gif").write_bytes(b"GIF89a")
+        result = run(self.root, "--check")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("::warning", result.stdout)
+
     def test_check_warns_when_manifest_missing(self):
         result = run(self.root, "--check")
         self.assertEqual(0, result.returncode, result.stderr)
@@ -114,13 +128,28 @@ class FormationBuildTests(unittest.TestCase):
         gif = root / "assets" / "mascot" / "formation.gif"
         self.assertLessEqual(gif.stat().st_size, 150_000)
         with Image.open(gif) as im:
-            self.assertLessEqual(im.size[0], 640)
-            self.assertLessEqual(im.size[1], 360)
+            self.assertLess(im.size[0], 640)
+            self.assertLess(im.size[1], 360)
             self.assertEqual(6, im.n_frames)
             self.assertEqual(110, im.info["duration"])
             self.assertEqual(0, im.info["loop"])
             self.assertIn("transparency", im.info)
-        self.assertNotIn("::warning", run(root, "--check").stdout)
+        check = run(root, "--check")
+        self.assertEqual(0, check.returncode, check.stderr)
+        self.assertNotIn("::warning", check.stdout)
+
+    def test_build_grows_with_more_countries(self):
+        sizes = []
+        for countries in (
+            {"dk": 1},
+            {c: 1 for c in ("dk", "de", "fr", "nl", "no", "pl", "se")},
+        ):
+            root, result = self.build(countries)
+            self.assertEqual(0, result.returncode, result.stderr)
+            with Image.open(root / "assets" / "mascot" / "formation.gif") as im:
+                sizes.append(im.size)
+        self.assertGreater(sizes[1][0], sizes[0][0])
+        self.assertGreater(sizes[1][1], sizes[0][1])
 
     def test_build_flies_only_real_countries(self):
         root, result = self.build({"dk": 1})
