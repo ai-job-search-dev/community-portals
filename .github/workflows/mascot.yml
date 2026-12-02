@@ -3,9 +3,9 @@ name: Mascot formation
 on:
   push:
     branches: [main]
-    paths: ["portals/**", "assets/mascot/**", "tools/build_formation.py", ".github/workflows/mascot.yml"]
+    paths: ["portals/**", "assets/mascot/**", "tools/build_formation.py", "tools/requirements-mascot.txt", ".github/workflows/mascot.yml"]
   pull_request:
-    paths: ["portals/**", "assets/mascot/**", "tools/build_formation.py", ".github/workflows/mascot.yml"]
+    paths: ["portals/**", "assets/mascot/**", "tools/build_formation.py", "tools/requirements-mascot.txt", ".github/workflows/mascot.yml"]
 
 permissions:
   contents: read

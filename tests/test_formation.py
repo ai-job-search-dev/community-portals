@@ -51,6 +51,9 @@ def write_manifest(root, ranking):
             "build_formation.py": sha256(SCRIPT),
             "formation.gif": sha256(mascot / "formation.gif"),
             "pip_flight_loop.gif": sha256(mascot / "pip_flight_loop.gif"),
+            "requirements-mascot.txt": sha256(
+                SCRIPT.with_name("requirements-mascot.txt")
+            ),
             "wingmen.json": sha256(mascot / "wingmen.json"),
         },
     }
@@ -165,6 +168,18 @@ class FormationBuildTests(unittest.TestCase):
             colors = {rgb for _, rgb in im.convert("RGB").getcolors(4096)}
         self.assertIn((0x8E, 0x0C, 0x20), colors)
         self.assertNotIn((0xB9, 0xBE, 0xC3), colors)
+        noisy, result = self.build({"dk": 1, "global": 2, ".hidden": 1, "xx": 0})
+        self.assertEqual(0, result.returncode, result.stderr)
+        gif = Path("assets", "mascot", "formation.gif")
+        self.assertEqual((root / gif).read_bytes(), (noisy / gif).read_bytes())
+
+    def test_build_without_wingmen_file_uses_fallback(self):
+        root = make_root({"dk": 1})
+        self.addCleanup(shutil.rmtree, root)
+        (root / "assets" / "mascot" / "wingmen.json").unlink()
+        result = run(root)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("dk", result.stderr)
 
     def test_build_accepts_flag_without_extra_colors(self):
         plain = {"dk": {k: v for k, v in WINGMEN["dk"].items() if k != "colors"}}

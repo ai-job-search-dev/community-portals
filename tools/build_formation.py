@@ -75,6 +75,9 @@ def expected_manifest(root: Path) -> dict:
             "build_formation.py": _sha256(Path(__file__)),
             "formation.gif": _sha256(mascot / "formation.gif"),
             "pip_flight_loop.gif": _sha256(mascot / "pip_flight_loop.gif"),
+            "requirements-mascot.txt": _sha256(
+                Path(__file__).with_name("requirements-mascot.txt")
+            ),
             "wingmen.json": _sha256(mascot / "wingmen.json"),
         },
     }
@@ -92,7 +95,7 @@ def check(root: Path) -> int:
     else:
         print(
             "::warning file=assets/mascot/formation.json::formation.gif no longer matches "
-            "portals/, wingmen.json, Pip or the builder, or was edited by hand. "
+            "portals/, wingmen.json, Pip, the builder or its Pillow pin, or was edited by hand. "
             f"Optional: regenerate it with `{REGENERATE}`. "
             "If you skip it, a maintainer will."
         )
@@ -106,6 +109,8 @@ def _rgb(value: str) -> tuple[int, int, int]:
 
 
 def load_wingmen(path: Path) -> dict:
+    if not path.exists():
+        return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as err:
