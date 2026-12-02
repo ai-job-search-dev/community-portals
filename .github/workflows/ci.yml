@@ -93,14 +93,15 @@ jobs:
     # One stable check name for the ruleset to require: the matrix names
     # change with every portal added or removed.
     name: CLI checks
-    needs: [discover-clis, cli-checks]
+    needs: [discover-clis, security-guards, cli-checks]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - env:
           DISCOVER: ${{ needs.discover-clis.result }}
+          GUARDS: ${{ needs.security-guards.result }}
           CHECKS: ${{ needs.cli-checks.result }}
           TOOLS: ${{ needs.discover-clis.outputs.tools }}
         run: |
-          echo "discover-clis: $DISCOVER, cli-checks: $CHECKS, tools: $TOOLS"
-          [ "$DISCOVER" = success ] && { [ "$CHECKS" = success ] || { [ "$CHECKS" = skipped ] && [ "$TOOLS" = '[]' ]; }; }
+          echo "discover-clis: $DISCOVER, security-guards: $GUARDS, cli-checks: $CHECKS, tools: $TOOLS"
+          [ "$DISCOVER" = success ] && [ "$GUARDS" = success ] && { [ "$CHECKS" = success ] || { [ "$CHECKS" = skipped ] && [ "$TOOLS" = '[]' ]; }; }
