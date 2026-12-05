@@ -1,0 +1,3 @@
+tools/build_formation.py text eol=lf
+assets/mascot/*.json text eol=lf
+tools/requirements-mascot.txt text eol=lf

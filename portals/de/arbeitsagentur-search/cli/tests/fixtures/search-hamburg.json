@@ -1,0 +1,186 @@
+{
+ "ergebnisliste": [
+  {
+   "stellenangebotsart": "ARBEIT",
+   "stellenangebotsTitel": "Data Engineer (m/w/d)",
+   "arbeitszeitVollzeit": true,
+   "eintrittszeitraum": {
+    "von": "2026-12-01"
+   },
+   "verguetungsangabe": "KEINE_ANGABEN",
+   "vertragsdauer": "UNBEFRISTET",
+   "stellenlokationen": [
+    {
+     "adresse": {
+      "strasse": "New-York-Ring",
+      "hausnummer": "6",
+      "plz": "22297",
+      "ort": "Hamburg",
+      "region": "HAMBURG",
+      "land": "DEUTSCHLAND"
+     },
+     "breite": 53.60285307500004,
+     "laenge": 10.020205672000088
+    }
+   ],
+   "veroeffentlichungszeitraum": {
+    "von": "2026-10-06"
+   },
+   "datumErsteVeroeffentlichung": "2026-08-17",
+   "aenderungsdatum": "2026-10-06T16:11:06.291",
+   "hauptberuf": "Data Engineer",
+   "firma": "ADS Allg Deutsche Steuerberatung mbH",
+   "arbeitgeberKundennummerHash": "h6johqG4H2aEn2W_QrUOeAdaf0gKO44K-SFKd_-YGsc=",
+   "referenznummer": "10001-1003552327-S",
+   "entfernung": 4,
+   "alleBerufe": [
+    "Data Engineer"
+   ]
+  },
+  {
+   "stellenangebotsart": "ARBEIT",
+   "stellenangebotsTitel": "Data Engineer (m/f/d)",
+   "quereinstiegGeeignet": false,
+   "arbeitszeitSchichtNachtWochenende": false,
+   "arbeitszeitTeilzeitAbend": false,
+   "arbeitszeitTeilzeitNachmittag": false,
+   "arbeitszeitTeilzeitVormittag": false,
+   "arbeitszeitTeilzeitFlexibel": false,
+   "arbeitszeitVollzeit": false,
+   "eintrittszeitraum": {
+    "von": "2026-12-01"
+   },
+   "verguetungsangabe": "KEINE_ANGABEN",
+   "vertragsdauer": "KEINE_ANGABE",
+   "istGeringfuegigeBeschaeftigung": false,
+   "stellenlokationen": [
+    {
+     "adresse": {
+      "plz": "22085",
+      "ort": "Hamburg",
+      "region": "HAMBURG",
+      "land": "DEUTSCHLAND"
+     },
+     "breite": 53.574048,
+     "laenge": 10.0168264
+    }
+   ],
+   "homeofficemoeglich": true,
+   "homeofficetyp": "NACH_VEREINBARUNG",
+   "chiffrenummer": "313923",
+   "veroeffentlichungszeitraum": {
+    "von": "2026-12-01"
+   },
+   "datumErsteVeroeffentlichung": "2026-12-01",
+   "aenderungsdatum": "2026-12-01T07:01:25.163",
+   "externeURL": "https://www.get-in-it.de/jobsuche/p313923?utm_source=arbeitsagentur&utm_medium=organic&utm_campaign=launch-basic",
+   "hauptberuf": "Datenbankentwickler/in",
+   "firma": "Statista",
+   "referenznummer": "13644-313923-S",
+   "entfernung": 1,
+   "alleBerufe": [
+    "Datenbankentwickler/in"
+   ]
+  },
+  {
+   "stellenangebotsart": "ARBEIT",
+   "stellenangebotsTitel": "Data Engineer (m/w/d) Data Platforms & AI",
+   "arbeitszeitSchichtNachtWochenende": false,
+   "arbeitszeitTeilzeitAbend": false,
+   "arbeitszeitTeilzeitNachmittag": false,
+   "arbeitszeitTeilzeitVormittag": false,
+   "arbeitszeitTeilzeitFlexibel": false,
+   "arbeitszeitVollzeit": true,
+   "eintrittszeitraum": {
+    "von": "2026-11-27"
+   },
+   "verguetungsangabe": "JAHRESGEHALT",
+   "artDerVerguetung": "GEHALTSSPANNE",
+   "gehaltsspanneVon": 65000.0,
+   "gehaltsspanneBis": 88000.0,
+   "vertragsdauer": "UNBEFRISTET",
+   "stellenlokationen": [
+    {
+     "adresse": {
+      "ort": "Hamburg",
+      "region": "HAMBURG",
+      "land": "DEUTSCHLAND"
+     },
+     "breite": 53.5460482,
+     "laenge": 10.0393137
+    }
+   ],
+   "homeofficemoeglich": true,
+   "homeofficetyp": "NACH_VEREINBARUNG",
+   "veroeffentlichungszeitraum": {
+    "von": "2026-11-26"
+   },
+   "datumErsteVeroeffentlichung": "2026-11-26",
+   "aenderungsdatum": "2026-11-27T10:15:01.645",
+   "hauptberuf": "Data Engineer",
+   "firma": "PTA GmbH",
+   "arbeitgeberKundennummerHash": "3shgx7xsTBfp0o817c01KJwPa6wvxoXykmt6BcPNLM0=",
+   "referenznummer": "10001-1004076906-S",
+   "entfernung": 4,
+   "alleBerufe": [
+    "Data Engineer"
+   ]
+  },
+  {
+   "stellenangebotsart": "ARBEIT",
+   "stellenangebotsTitel": "Manager Data Engineer (m/w/d)",
+   "quereinstiegGeeignet": false,
+   "arbeitszeitSchichtNachtWochenende": false,
+   "arbeitszeitTeilzeitAbend": false,
+   "arbeitszeitTeilzeitNachmittag": false,
+   "arbeitszeitTeilzeitVormittag": false,
+   "arbeitszeitTeilzeitFlexibel": false,
+   "arbeitszeitVollzeit": true,
+   "eintrittszeitraum": {
+    "von": "2026-11-23"
+   },
+   "verguetungsangabe": "KEINE_ANGABEN",
+   "vertragsdauer": "KEINE_ANGABE",
+   "istGeringfuegigeBeschaeftigung": false,
+   "stellenlokationen": [
+    {
+     "adresse": {
+      "plz": "22453",
+      "ort": "Hamburg",
+      "region": "HAMBURG",
+      "land": "DEUTSCHLAND"
+     },
+     "breite": 53.6224717,
+     "laenge": 9.9661501
+    }
+   ],
+   "homeofficemoeglich": false,
+   "veroeffentlichungszeitraum": {
+    "von": "2026-11-23"
+   },
+   "datumErsteVeroeffentlichung": "2026-10-01",
+   "aenderungsdatum": "2026-11-23T09:08:23.059",
+   "externeURL": "https://www.heyjobs.co/de-de/jobs/42498840-1da2-4bfa-a5ea-65f007fecfce?utm_content=ad_link&utm_medium=sjm-pr&utm_source=jobboerse",
+   "hauptberuf": "Softwareentwickler/in",
+   "firma": "Tom Tailor GmbH",
+   "referenznummer": "12951-42498840-1da2-4bfa--S",
+   "entfernung": 6,
+   "alleBerufe": [
+    "Softwareentwickler/in"
+   ]
+  }
+ ],
+ "maxErgebnisse": 94,
+ "page": 1,
+ "size": 25,
+ "woOutput": {
+  "bereinigterOrt": "Hamburg",
+  "suchmodus": "UMKREISSUCHE",
+  "koordinaten": [
+   {
+    "lat": 53.567403,
+    "lon": 9.99749995
+   }
+  ]
+ }
+}

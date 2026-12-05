@@ -1,0 +1,19 @@
+{
+  "countries": [
+    {
+      "country": "dk",
+      "portals": 4
+    },
+    {
+      "country": "pl",
+      "portals": 1
+    }
+  ],
+  "sha256": {
+    "build_formation.py": "8f236f39731571bee3584527472b395fb7c9a6f7662d3f3c8b82a54f5381f3cd",
+    "formation.gif": "0e8b809246d5524e3cc0f9bb5f33ff35ad4de8e35c795a018fb8f0febdc899e9",
+    "pip_flight_loop.gif": "14db7f7c4f3919a0b6f18add023c53941582a32f51645eb3b84ddebedf1830c3",
+    "requirements-mascot.txt": "15ee210113fba4fa5659633f4737b7a894951145697c508f3793ba122154a956",
+    "wingmen.json": "602ad532e2eb04311a0bb089443cb7c25b17e7d9c6dee5f98163ae87f0c9ae67"
+  }
+}
