@@ -11,7 +11,7 @@ description: >
   positions open, remote jobs, "are there any X jobs in <place>", look up this
   job posting.
 context: fork
-enabled: true  # set to false to keep this portal installed but have /scrape skip it
+enabled: false  # LinkedIn's terms forbid automated access - ships opt-in; read "Personal use only" below before setting true
 allowed-tools: Bash(bun run .agents/skills/linkedin-search/cli/src/cli.ts *)
 ---
 
@@ -29,7 +29,8 @@ forker in any market out of the box.
 ## ⚠️ Personal use only
 
 This uses LinkedIn's public job pages; automated access is against LinkedIn's Terms of
-Service, so **keep volume low and don't use it commercially or for bulk data collection.**
+Service ([User Agreement § 8.2](https://www.linkedin.com/legal/user-agreement)), so **keep
+volume low and don't use it commercially or for bulk data collection.**
 Run it on your own responsibility.
 
 ## When to use this skill
@@ -66,7 +67,15 @@ bun run .agents/skills/linkedin-search/cli/src/cli.ts detail <id|url> [--format 
 
 `id` is the job ID from `search` results (e.g. `4426311357`). You may also pass a full
 LinkedIn `jobs/view/...` URL or a `urn:li:jobPosting:...` URN. Returns the full description,
-seniority, employment type, job function, and industries.
+seniority, employment type, job function, and industries, plus:
+
+- `applyState` - `open` (top card renders an Apply control), `closed` (LinkedIn's closed
+  banner), `likely-closed` (a job top card with neither; LinkedIn stopped showing the closed
+  banner to guests, so a missing Apply control is the remaining signal), or `unknown` (no job
+  top card recognised, e.g. a consent wall or changed title markup). `isActive` is `false` for `closed` and `likely-closed`.
+- `postedAgo` / `postedDaysAgo` - LinkedIn's own age text ("4 weeks ago", "Reposted 2 days
+  ago") and its lower-bound day count (week = 7, month = 30). This is the posting's age on
+  LinkedIn itself, more reliable than dates aggregators attach to LinkedIn postings they index.
 
 ## Usage examples
 

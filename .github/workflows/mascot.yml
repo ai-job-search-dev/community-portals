@@ -1,0 +1,28 @@
+name: Mascot formation
+
+on:
+  push:
+    branches: [main]
+    paths: ["portals/**", "assets/mascot/**", "tools/build_formation.py", "tools/requirements-mascot.txt", ".github/workflows/mascot.yml"]
+  pull_request:
+    paths: ["portals/**", "assets/mascot/**", "tools/build_formation.py", "tools/requirements-mascot.txt", ".github/workflows/mascot.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  formation:
+    name: Mascot formation freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python tools/build_formation.py --check

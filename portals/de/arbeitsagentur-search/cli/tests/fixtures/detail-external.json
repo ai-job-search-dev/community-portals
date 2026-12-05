@@ -1,0 +1,58 @@
+{
+ "stellenangebotsart": "ARBEIT",
+ "stellenangebotsTitel": "Data Engineer (m/f/d)",
+ "quereinstiegGeeignet": false,
+ "stellenangebotsBeschreibung": "## Your Role\n\n- Work closely with analysts, stakeholders, and engineers to design, build, and improve modeled data workflows.\n- Build and maintain backend services, data pipelines, AI agents, and workflow orchestration systems.\n- Standardize and consolidate fragmented workflows and standalone tools into a centralized platform.\n- Support, maintain, and continuously improve production-grade internal tools and workflows.\n- Contribute to platform architecture, operational reliability, and the continuous automation and optimization of analytical workflows.\n- Collaborate with cross-functional teams to translate evolving business and analyst/researcher requirements into practical technical solutions.\n\n## Your Profile\n\n- Strong Python skills with experience in backend systems, data pipelines, workflow automation, or internal tooling\n- Hands-on experience developing AI-powered applications using LLMs, AI agents, and modern AI APIs.\n- Solid understanding of SQL, databases, and data modeling concepts\n- Experience with Git and writing clean, maintainable, and well-structured code\n- Familiarity with workflow orchestration and general data engineering concepts\n- Understanding of containerization and cloud environments, such as Docker or AWS, is a plus\n- Ability to thrive in a fast-evolving environment and adapt to changing technologies and business requirements.\n- Structured and thoughtful approach to problem-solving with attention to maintainability and scalability\n- Comfortable collaborating with analysts, engineers, and stakeholders in a cross-functional environment\n- Strong communication skills and fluent English\n\n## What we offer\n\nIn addition to our great team, culture, and our shared goal of empowering people with data, there are many other things that make Statista a great place to work! Join us and benefit from:\n\n- Work from abroad up to 30 calendar days a year\n- Hybrid work and flex-time\n- International team and social events\n- Subsidized urban mobility and access to fitness and wellness options\n- Free access to Langdock and all its amazing functionalities\n- Career & training opportunities\n- Attractive locations and modern offices",
+ "arbeitszeitSchichtNachtWochenende": false,
+ "arbeitszeitTeilzeitAbend": false,
+ "arbeitszeitTeilzeitNachmittag": false,
+ "arbeitszeitTeilzeitVormittag": false,
+ "arbeitszeitTeilzeitFlexibel": false,
+ "arbeitszeitVollzeit": false,
+ "eintrittszeitraum": {
+  "von": "2026-12-01"
+ },
+ "verguetungsangabe": "KEINE_ANGABEN",
+ "vertragsdauer": "KEINE_ANGABE",
+ "istGeringfuegigeBeschaeftigung": false,
+ "istBehinderungGefordert": false,
+ "stellenlokationen": [
+  {
+   "adresse": {
+    "plz": "22085",
+    "ort": "Hamburg",
+    "region": "HAMBURG",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 53.574048,
+   "laenge": 10.0168264
+  },
+  {
+   "adresse": {
+    "plz": "10178",
+    "ort": "Berlin",
+    "region": "BERLIN",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 52.5210906,
+   "laenge": 13.4099785
+  }
+ ],
+ "homeofficemoeglich": true,
+ "homeofficetyp": "NACH_VEREINBARUNG",
+ "chiffrenummer": "313923",
+ "istPrivateArbeitsvermittlung": false,
+ "istArbeitnehmerUeberlassung": false,
+ "veroeffentlichungszeitraum": {
+  "von": "2026-12-01"
+ },
+ "datumErsteVeroeffentlichung": "2026-12-01",
+ "aenderungsdatum": "2026-12-01T07:01:25.163",
+ "externeURL": "https://www.get-in-it.de/jobsuche/p313923?utm_source=arbeitsagentur&utm_medium=organic&utm_campaign=launch-basic",
+ "istBetreut": false,
+ "hauptberuf": "Datenbankentwickler/in",
+ "firma": "Statista",
+ "allianzpartnerUrl": "www.get-in-IT.de",
+ "allianzpartnerName": "get in GmbH",
+ "referenznummer": "13644-313923-S"
+}
