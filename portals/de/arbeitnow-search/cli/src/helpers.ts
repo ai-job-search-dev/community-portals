@@ -7,7 +7,7 @@
 // ?keyword=, ?tags=, ?location=, or a gibberish param name+value all return the exact same
 // result set (identical first job, byte-for-byte), and ?remote=true still returns a mix of
 // remote:true and remote:false jobs. Only ?page=<n> genuinely changes the response. This CLI
-// therefore fetches one server page (default page 1, ~176 jobs) per call and filters
+// therefore fetches one server page (default page 1, ~300 jobs) per call and filters
 // client-side against title/company_name/tags/location/created_at — it does not scan multiple
 // pages automatically, since the API has no "last page" and jobs are just chronological, not
 // search-indexed.
