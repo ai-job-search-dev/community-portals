@@ -69,7 +69,8 @@ SEARCH FLAGS
                           "unity -mobile". Recommended.
   --location, -l <text>   Where: a city, state, country or "Remote" (the board's "Where?" box).
   --jobage <days>         Posted within N days. The board filters at 1, 7 or 31 days; other
-                          values use the next window up and are narrowed client-side.
+                          values use the next window up and are narrowed client-side;
+                          cards without a readable age are dropped.
   --page <n>              1-indexed page (100 results/page). Default 1.
   --limit, -n <n>         Cap results emitted (client-side).
   --format <fmt>          json (default) | table | plain.

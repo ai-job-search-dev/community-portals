@@ -44,7 +44,7 @@ Query syntax: double quotes inside the argument make an exact phrase, word order
 Key flags:
 - `--query <text>` / `-q <text>` - keywords (title, skill, company). Recommended.
 - `--location <text>` / `-l <text>` - the board's "Where?" box: a city, state, country, or `Remote`.
-- `--jobage <days>` - posted within N days. The board only filters at 1, 7 or 31 days, so values up to 31 use the next window up and the CLI narrows the fetched page to the exact age from each card's "N days ago". Values above 31 send no age filter at all: only the fetched page is narrowed, so pass `--page` to read further. Cards whose age the CLI cannot parse are kept (an unknown age is not evidence that a posting is old). Months and years on the board are coarse ("1 month ago"), so dates older than ~4 weeks are approximate.
+- `--jobage <days>` - posted within N days. The board only filters at 1, 7 or 31 days, so values up to 31 use the next window up and the CLI narrows the fetched page to the exact age from each card's "N days ago". Values above 31 send no age filter at all: only the fetched page is narrowed, so pass `--page` to read further. Cards whose age the CLI cannot parse are dropped, since their age is unknown. Months and years on the board are coarse ("1 month ago"), so dates older than ~4 weeks are approximate.
 - `--page <n>` - page number (1-indexed, 100 results per page).
 - `--limit <n>` / `-n <n>` - cap total results emitted (client-side).
 - `--format json|table|plain` - default `json`.
@@ -97,6 +97,7 @@ with exit code `1`.
 
 ## Notes
 
+- GameJobs.co publishes no terms of service (`/terms` is a 404 and no page links one; checked 2026-12-05), so there is no clause restricting automated access.
 - Data comes from the board's public, server-rendered pages: `/search` and `/<slug>`. `robots.txt` allows both for general user agents (it blocks only a list of AI-training and SEO crawlers, and `/jobs/*/save`). The board's own FAQ documents its search-result feeds. Keep volume low: one search per term, details only for promising hits.
 - `date` is derived from the card's relative age ("7 days ago"); `dateText` keeps the original. `detail` returns the exact `datePosted` from the posting's structured data.
 - A card can list several places (e.g. `Remote · Turkey, TX`); they are joined with ` · `.
