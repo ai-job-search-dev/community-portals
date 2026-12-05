@@ -46,13 +46,13 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
     const page = parseSearch(await htmlFetch(buildUrl(opts)))
     let cards = stripInvisible(page.results)
     // The board's age filter only has 1d/7d/31d windows; narrow to the exact
-    // request here. Undated cards are kept: dropping them would hide postings
-    // whose age the board simply phrased differently.
+    // request here. Undated cards are dropped: their age is unknown, so they
+    // cannot be shown to be within the window.
     if (opts.jobage !== undefined && opts.jobage < 9999) {
       const max = opts.jobage
       cards = cards.filter((c) => {
         const age = ageInDays(c.date)
-        return age === null || age <= max
+        return age !== null && age <= max
       })
     }
     if (opts.limit !== undefined) cards = cards.slice(0, opts.limit)

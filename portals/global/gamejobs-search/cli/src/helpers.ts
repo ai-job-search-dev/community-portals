@@ -52,7 +52,6 @@ function numericEntity(cp: number): string {
 
 export function decodeHtmlEntities(text: string): string {
   return text
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
@@ -62,6 +61,8 @@ export function decodeHtmlEntities(text: string): string {
     .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
     .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
     .replace(/&nbsp;/g, " ")
+    // Last, so an escaped entity such as &amp;lt; decodes once, to the literal &lt;.
+    .replace(/&amp;/g, "&")
 }
 
 /**
@@ -114,6 +115,10 @@ function isHiddenTag(attrs: string): boolean {
 export function visibleHtml(html: string): string {
   const src = html
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+    // Match the whole opening tag first, so a `>` or close tag inside a quoted
+    // attribute does not end it; then the loose form, which still drops a block
+    // whose opening tag has an unclosed quote (failing closed).
+    .replace(new RegExp(`<(script|style|template)\\b${ATTRS}>[\\s\\S]*?(?:<\\/\\1\\s*>|$)`, "gi"), "")
     .replace(/<(script|style|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
   // One pass, collecting what is kept: slicing the string per hidden element
   // would make a page full of them quadratic.
@@ -154,11 +159,13 @@ export function visibleHtml(html: string): string {
 }
 
 export function stripTags(html: string): string {
-  return visibleHtml(html).replace(new RegExp(`<${ATTRS}>`, "g"), " ").replace(/\s+/g, " ").trim()
+  // A tag starts with a letter, `/` or `!` right after `<`; a bare `<` (as in "< 50k" or "<3") is text.
+  return visibleHtml(html).replace(new RegExp(`<[a-zA-Z/!]${ATTRS}>`, "g"), " ").replace(/\s+/g, " ").trim()
 }
 
 export function clean(html: string): string {
-  return decodeHtmlEntities(stripTags(html))
+  // Collapse again after decoding: numeric references such as &#10; or &#9; would bring back line breaks and tabs.
+  return decodeHtmlEntities(stripTags(html)).replace(/\s+/g, " ").trim()
 }
 
 // ---------- portal ----------

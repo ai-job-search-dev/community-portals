@@ -41,7 +41,7 @@ describe("search through the real CLI with a saved response", () => {
     expect(params.get("p")).toBe("2")
   })
 
-  test("--jobage drops cards older than the window and keeps undated ones", async () => {
+  test("--jobage drops cards older than the window and undated ones", async () => {
     // Fixture ages: 7 days, 10 days, 1 month. A copy turns the 10-day card's age
     // into text the parser cannot read, so it has no date.
     const undated = join(import.meta.dir, "fixtures", "search-unity-undated.tmp.html")
@@ -50,9 +50,7 @@ describe("search through the real CLI with a saved response", () => {
       const { result } = await runWithFixture(["search", "-q", "unity", "--jobage", "8"], "search-unity-undated.tmp.html", isSearch)
       const out = parseJSON<SearchOut>(result)
       const ages = out.results.map((r) => r.dateText)
-      expect(ages).toContain("7 days ago")
-      expect(ages).toContain(null)
-      expect(ages).not.toContain("1 month ago")
+      expect(ages).toEqual(["7 days ago"])
     } finally {
       rmSync(undated, { force: true })
     }
