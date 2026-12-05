@@ -6,6 +6,10 @@ This repo exists so the community can drive what it needs. [AI Job Search](https
 
 **The people who use a portal own it.** Owners review changes to their portal and keep it working against its board. The maintainers (@jakob1379, @MadsLorentzen) review what enters the repo and own the repo's own files, but they do not maintain your portal for you.
 
+## What belongs here
+
+**Job boards, not employers.** A portal searches a board where many employers post: a national job board, a niche board, an aggregator. An applicant tracking system (ATS) such as Greenhouse, Lever, Ashby, Workday or iCIMS hosts one company's careers page per customer and can't be searched across companies, so a portal for one promotes individual companies instead of searching a market. ATS portals are declined. Your ATS setup is still welcome: share it in [Show and tell](https://github.com/ai-job-search-dev/community-portals/discussions/categories/show-and-tell).
+
 ## Layout
 
 ```
