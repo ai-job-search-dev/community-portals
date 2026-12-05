@@ -218,10 +218,12 @@ describe("USAJobs CLI flag validation", () => {
           return makePageBody(page, 2)
         },
       )
-      expect(requests.length).toBeGreaterThanOrEqual(1)
+      // Page 1 once, then page 2 on the first try plus 5 retries before giving up.
+      expect(requests.map((u) => u.searchParams.get("Page"))).toEqual(["1", "2", "2", "2", "2", "2", "2"])
+      expect(result.exitCode).toBe(0)
       const output = JSON.parse(result.stdout)
-      expect(output.results.length).toBeGreaterThan(0)
-      expect(result.stderr).toContain("API_ERROR")
+      expect(output.results.length).toBe(2)
+      expect(JSON.parse(result.stderr).code).toBe("API_ERROR")
     })
   })
 })

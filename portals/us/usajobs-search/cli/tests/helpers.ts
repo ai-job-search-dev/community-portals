@@ -95,9 +95,13 @@ export async function runSearchMultiPageFixture(
 
   const dir = mkdtempSync(join(tmpdir(), "usajobs-multipage-"))
   const preload = join(dir, "fetch.ts")
+  // Zero the retry backoff in the CLI subprocess so a failing page doesn't
+  // wait out the real ~15 s of exponential delays.
   writeFileSync(
     preload,
     `
+    const originalSetTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = (fn, _ms, ...args) => originalSetTimeout(fn, 0, ...args);
     const original = globalThis.fetch;
     globalThis.fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
