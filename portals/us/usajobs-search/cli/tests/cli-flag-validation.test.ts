@@ -148,6 +148,12 @@ describe("USAJobs CLI flag validation", () => {
       expect(requests[0].searchParams.get("Keyword")).toBe("nurse")
     })
 
+    test("--days above 60 exits 1 with BAD_ARG", async () => {
+      const result = await runCLI(["search", "--days", "61"])
+      expect(result.exitCode).toBe(1)
+      expect(parsedStderr(result.stderr)).toEqual({ error: "--days maximum is 60", code: "BAD_ARG" })
+    })
+
     test("--days sets DatePosted in the request", async () => {
       const { requests } = await runSearchFixture(["search", "--days", "7", "--limit", "1"])
       expect(requests[0].searchParams.get("DatePosted")).toBe("7")

@@ -47,7 +47,7 @@ USAGE
 SEARCH FLAGS
   --keyword, -q <text>  Keywords (title, skill, agency). Optional.
   --location, -l <text> City, state, or region. Omit for nationwide.
-  --days <n>            Posted within N days (1, 7, 14, 30). Default: all.
+  --days <n>            Posted within the last N days (1-60). Default: all.
   --remote              Filter to remote/telework-eligible positions only.
   --per-page, -n <n>    Results per page (1-500). Default 25.
   --page <n>            1-indexed page number. Default 1.
@@ -133,6 +133,11 @@ async function main(): Promise<number> {
     if (flags.days !== undefined) {
       const v = parseIntFlag("days", flags.days)
       if (v === null) return 1
+      // USAJOBS DatePosted accepts integers 0-60; 0 is already rejected above.
+      if (v > 60) {
+        process.stderr.write(JSON.stringify({ error: "--days maximum is 60", code: "BAD_ARG" }) + "\n")
+        return 1
+      }
       flags.days = String(v)
     }
 
