@@ -44,10 +44,8 @@ and falls under that clause. If you set `enabled: true`:
 - **Personal use only**: your own job search, a handful of searches per session.
 - **Keep volume low**: no scheduled or bulk runs, no commercial use, and don't
   collect or republish Editx data.
-- **Your responsibility**: the terms text is embedded in the site's JavaScript.
-  Section 1.2 promises notice of material changes through Editx's services,
-  which a CLI user without an Editx account won't see; re-read the terms before
-  relying on this skill.
+- **Your responsibility**: the terms text is embedded in the site's JavaScript
+  and Editx may change it; re-read the terms before relying on this skill.
 
 The output never includes the named recruiter Editx attaches to each posting
 (name, photo, LinkedIn profile); the CLI drops that object.
