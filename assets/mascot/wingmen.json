@@ -1,0 +1,14 @@
+{
+  "dk": {
+    "body": "#c8102e",
+    "wing": "#8e0c20",
+    "flag": ["ooooooo", "orwrrro", "owwwwwo", "orwrrro", "ooooooo"],
+    "colors": {"r": "#c8102e"}
+  },
+  "pl": {
+    "body": "#f2f2f2",
+    "wing": "#dc143c",
+    "flag": ["ooooooo", "owwwwwo", "owwwwwo", "orrrrro", "ooooooo"],
+    "colors": {"r": "#dc143c"}
+  }
+}
