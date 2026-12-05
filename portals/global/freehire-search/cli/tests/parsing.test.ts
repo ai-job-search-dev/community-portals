@@ -1,4 +1,4 @@
-import { describe, test, expect } from "bun:test";
+import { afterEach, describe, test, expect } from "bun:test";
 import { cleanHtml, contractDate, normalizeSlug, toResult, toDetail, type FreehireJob } from "../src/helpers";
 
 function job(overrides: Partial<FreehireJob> = {}): FreehireJob {
@@ -25,6 +25,52 @@ function job(overrides: Partial<FreehireJob> = {}): FreehireJob {
 }
 
 describe("toResult — reshape into the portal-skill contract", () => {
+  test("an empty url falls back to freehire's own posting page", () => {
+    // The API serves url: "" for most postings; /scrape cannot store a result without one.
+    expect(toResult(job({ url: "" })).url).toBe("https://freehire.me/jobs/backend-engineer-acme-ab12cd34");
+    expect(toResult(job({ url: "   " })).url).toBe("https://freehire.me/jobs/backend-engineer-acme-ab12cd34");
+    expect(toDetail(job({ url: "" })).url).toBe("https://freehire.me/jobs/backend-engineer-acme-ab12cd34");
+  });
+
+  test("a real employer url is kept as is", () => {
+    expect(toResult(job()).url).toBe("https://boards.greenhouse.io/acme/jobs/1");
+  });
+
+  describe("self-hosted: the posting page is on the web origin, not the API's", () => {
+    const saved = { api: process.env.FREEHIRE_API_URL, web: process.env.FREEHIRE_WEB_URL };
+    afterEach(() => {
+      for (const [name, value] of [["FREEHIRE_API_URL", saved.api], ["FREEHIRE_WEB_URL", saved.web]] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    });
+
+    test("FREEHIRE_WEB_URL names the frontend when the API is on another origin", () => {
+      // docker-compose serves the API on :8080 and the web frontend on :8090.
+      process.env.FREEHIRE_API_URL = "http://localhost:8080";
+      process.env.FREEHIRE_WEB_URL = "http://localhost:8090/";
+      const url = toResult(job({ url: "" })).url;
+      expect(url).toBe("http://localhost:8090/jobs/backend-engineer-acme-ab12cd34");
+      // The emitted URL round-trips through detail's input parser.
+      expect(normalizeSlug(url)).toBe("backend-engineer-acme-ab12cd34");
+    });
+
+    test("a web origin on a different host than the API is accepted by detail", () => {
+      process.env.FREEHIRE_API_URL = "https://api.jobs.example";
+      process.env.FREEHIRE_WEB_URL = "https://jobs.example";
+      const url = toResult(job({ url: "" })).url;
+      expect(url).toBe("https://jobs.example/jobs/backend-engineer-acme-ab12cd34");
+      expect(normalizeSlug(url)).toBe("backend-engineer-acme-ab12cd34");
+      expect(normalizeSlug("https://jobs.example.evil.io/jobs/x")).toBeNull();
+    });
+
+    test("without FREEHIRE_WEB_URL a self-hosted run falls back to the API origin", () => {
+      process.env.FREEHIRE_API_URL = "http://localhost:8080";
+      delete process.env.FREEHIRE_WEB_URL;
+      expect(toResult(job({ url: "" })).url).toBe("http://localhost:8080/jobs/backend-engineer-acme-ab12cd34");
+    });
+  });
+
   test("maps public_slug -> id and posted_at -> date", () => {
     const r = toResult(job());
     expect(r.id).toBe("backend-engineer-acme-ab12cd34");
