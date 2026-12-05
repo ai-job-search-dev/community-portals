@@ -30,12 +30,16 @@ function matches(job: JobResult, words: string[]): boolean {
 export async function search(opts: SearchOpts, get: Getter = pageGet, now = Date.now()) {
   const path = searchPath(opts)
   const page = await get(path)
-  if (page === null || (opts.company && !page.path.startsWith('/companies/'))) {
+  // The final path (after redirects) must be the page asked for, so a fallback redirect
+  // (unknown company -> /companies, or any wider list) is never returned as a match.
+  if (page === null || page.path.replace(/\/$/, '') !== path) {
     throw new CLIError(opts.company
       ? `No OpeningsFirst page for company "${opts.company}" (${path}); try the name as the site spells it, e.g. "JPMorgan Chase"`
       : `No OpeningsFirst list page at ${path}; check the city/role spelling (e.g. --city "Seattle, Washington", --city bengaluru, --role python)`, 'NOT_FOUND')
   }
-  const { jobs, malformed } = parseRows(page.html, now)
+  const parsed = stripInvisible(parseRows(page.html, now))
+  const { jobs, malformed } = parsed
+  if (malformed > 0 && jobs.length === 0) throw new CLIError(`Could not read any job rows on ${path}; the page layout may have changed`, 'BAD_RESPONSE')
   const list = jsonLd(page.html).find(d => d['@type'] === 'ItemList')
   const total = list && typeof list.numberOfItems === 'number' ? list.numberOfItems : null
   const seen = new Set<string>(), unique: JobResult[] = []

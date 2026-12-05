@@ -9,7 +9,11 @@ const LIST = await Bun.file(join(import.meta.dir, 'fixtures/list.html')).text()
 const JOB = await Bun.file(join(import.meta.dir, 'fixtures/job.html')).text()
 const NOW = Date.parse('2026-12-05T12:00:00Z')
 const opts: SearchOpts = { country: 'us', city: 'Seattle, Washington', role: 'python', limit: 20, format: 'json' }
-const page = (html: string, path = '/jobs/united-states/seattle-washington/python'): Getter => async () => ({ html, path })
+const page = (html: string, path = '/jobs/united-states/seattle-washington/python'): Getter => async (asked) => {
+  // The CLI must request exactly the page it will report on.
+  expect(asked).toBe(path.startsWith('/job/') ? path.split('/').slice(0, 3).join('/') : path)
+  return { html, path }
+}
 
 describe('list page rows', () => {
   test('parses id, title, company, location, pay, date and quick-look fields', () => {
@@ -57,13 +61,22 @@ describe('search', () => {
   test('a missing list page or a company that redirects to the index is NOT_FOUND', async () => {
     await expect(search(opts, async () => null, NOW)).rejects.toThrow('No OpeningsFirst list page')
     const co = { ...opts, city: undefined, role: undefined, company: 'Nobody Inc' }
-    await expect(search(co, page('<html></html>', '/companies'), NOW)).rejects.toThrow('No OpeningsFirst page for company')
+    await expect(search(co, async asked => { expect(asked).toBe('/companies/nobody-inc'); return { html: '<html></html>', path: '/companies' } }, NOW)).rejects.toThrow('No OpeningsFirst page for company')
+    await expect(search(opts, async () => ({ html: LIST, path: '/jobs/united-states' }), NOW)).rejects.toThrow('No OpeningsFirst list page')
+    expect((await search(opts, async () => ({ html: LIST, path: '/jobs/united-states/seattle-washington/python/' }), NOW)).meta.count).toBe(3)
+  })
+  test('a page whose rows all fail to parse is an error, not "no results"', async () => {
+    await expect(search(opts, page('<tr class="lr"><td class="c-role">x</td></tr></tbody>'), NOW)).rejects.toThrow('Could not read any job rows')
+  })
+  test('--query matches the same sanitized text the CLI prints', async () => {
+    const html = LIST.replace('Serko Ltd', 'Ser\u200bko Ltd')
+    expect((await search({ ...opts, query: 'serko' }, page(html), NOW)).results.map(j => j.company)).toEqual(['Serko Ltd'])
   })
 })
 
 describe('detail', () => {
   test('reads the JobPosting JSON-LD of the public job page', async () => {
-    const job = await detail('https://openingsfirst.com/job/13973945/anything', page(JOB, '/job/13973945/x'))
+    const job = await detail('https://openingsfirst.com/job/13973945/anything', page(JOB, '/job/13973945/data-engineer-i-spiv-data-engineering-amazon-seattle'))
     expect(job).toMatchObject({ id: '13973945', title: 'Data Engineer I, SPIV Data Engineering', company: 'Amazon',
       companySite: 'https://amazon.jobs', location: 'Seattle, Washington, US', date: '2026-11-28', employmentType: 'FULL_TIME', experienceMonths: 12 })
     expect(job.description!.length).toBeGreaterThan(200)
@@ -84,7 +97,7 @@ describe('detail', () => {
 describe('HTTP behaviour (no network)', () => {
   const ok = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, { status, headers })
   test('robots.txt-disallowed paths are never requested', async () => {
-    for (const p of ['/api/jobs', '/jobs?q=x', '/apply/1', '/r/abc', '/jobs/united-states?page=2', '/../api/'] ) expect(allowedPath(p)).toBe(false)
+    for (const p of ['/api/jobs', '/jobs?q=x', '/apply/1', '/r/abc', '/jobs/united-states?page=2', '/../api/', '/%61pi/secret', '/jobs/%2e%2e/api', '//evil.test/x', '/jobs\\..\\api'] ) expect(allowedPath(p)).toBe(false)
     expect(allowedPath('/jobs/india/pune')).toBe(true)
     let calls = 0
     await expect(pageGet('/api/x', { fetch: async () => { calls++; return ok('') } })).rejects.toThrow('robots.txt')
@@ -99,9 +112,13 @@ describe('HTTP behaviour (no network)', () => {
     expect(res).toEqual({ html: '<html>ok</html>', path: '/job/1/slug' })
     await expect(pageGet('/job/1', { fetch: async () => ok('', 302, { Location: 'https://evil.test/job/1' }) })).rejects.toThrow('redirected outside')
     await expect(pageGet('/job/1', { fetch: async () => ok('', 302, { Location: '/api/secret' }) })).rejects.toThrow('robots.txt')
+    await expect(pageGet('/job/1', { fetch: async () => ok('', 302, { Location: '/%61pi/secret' }) })).rejects.toThrow('robots.txt')
   })
   test('404 and 410 are null; 429/5xx back off then give up with a JSON-able error', async () => {
     expect(await pageGet('/job/1', { fetch: async () => ok('', 410) })).toBeNull()
+    let calls = 0
+    expect(await pageGet('/job/1', { fetch: async () => { calls++; return ok('', 404) } })).toBeNull()
+    expect(calls).toBe(1)
     const waits: number[] = []
     let n = 0
     const res = await pageGet('/jobs/india', { fetch: async () => ++n < 3 ? ok('', 503) : ok('fine'), sleep: async ms => { waits.push(ms) }, random: () => 0 })

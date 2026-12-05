@@ -25,7 +25,9 @@ export function text(value: unknown): string | null {
 export const DISALLOWED = ["/api/", "/dashboard", "/account", "/digest/", "/login/", "/auth/", "/pay", "/billing",
   "/unsubscribe/", "/onboarding", "/webhooks/", "/jobs?", "/apply/", "/start/preview", "/myjobs/", "/join", "/seen", "/heard", "/r/"]
 export function allowedPath(path: string): boolean {
-  if (!path.startsWith("/") || path.includes("?") || path.includes("#") || path.includes("..")) return false
+  // Plain slug paths only: no query, fragment, dot segments, backslashes or percent-encoding
+  // (so `/%61pi/` cannot stand in for `/api/` after a redirect).
+  if (!/^\/[A-Za-z0-9\/_-]*$/.test(path) || path.includes("//")) return false
   return !DISALLOWED.some(p => path.startsWith(p))
 }
 
