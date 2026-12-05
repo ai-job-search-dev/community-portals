@@ -97,7 +97,7 @@ with exit code `1`.
 
 ## Notes
 
-- GameJobs.co publishes no terms of service (`/terms` is a 404 and no page links one; checked 2026-12-05), so there is no clause restricting automated access.
+- No terms page was found (checked 2026-12-05): `/terms` is a 404, and the site footer links only About, FAQ, Privacy and Security, none of which restricts automated access. Whether the site restricts automated access elsewhere is unverified.
 - Data comes from the board's public, server-rendered pages: `/search` and `/<slug>`. `robots.txt` allows both for general user agents (it blocks only a list of AI-training and SEO crawlers, and `/jobs/*/save`). The board's own FAQ documents its search-result feeds. Keep volume low: one search per term, details only for promising hits.
 - `date` is derived from the card's relative age ("7 days ago"); `dateText` keeps the original. `detail` returns the exact `datePosted` from the posting's structured data.
 - A card can list several places (e.g. `Remote · Turkey, TX`); they are joined with ` · `.

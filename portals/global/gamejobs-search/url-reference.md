@@ -8,7 +8,10 @@ Public, unauthenticated, server-rendered pages used by this skill. Recorded 2026
   (GPTBot, ClaudeBot, CCBot, AhrefsBot, ...) are disallowed from `/`; this CLI identifies
   itself as `gamejobs-cli/1.0` and is a user-run search tool, not one of those crawlers.
 - The site's FAQ documents search-result feeds (`&format=atom`) and the `-term` exclusion
-  operator. No terms page restricts automated reading of public listings.
+  operator.
+- No terms page was found (checked 2026-12-05): `/terms` is a 404, and the site footer
+  links only About, FAQ, Privacy and Security, none of which restricts automated access.
+  Whether the site restricts automated access elsewhere is unverified.
 - The skill stays off the `/jobs/<id>/save` endpoints and every logged-in page.
 
 ## Search
