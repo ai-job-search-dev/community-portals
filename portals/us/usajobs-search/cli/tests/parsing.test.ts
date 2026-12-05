@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test"
 import { isoDate, formatSalary } from "../src/helpers"
-import { normalizePositionId } from "../src/commands/detail"
+import { buildDescription, normalizePositionId } from "../src/commands/detail"
 import { toSearchResult } from "../src/commands/search"
 import type { JobDescriptor } from "../src/helpers"
 
@@ -123,5 +123,23 @@ describe("toSearchResult contract fields", () => {
     const { OrganizationName: _, ...rest } = descriptor
     const result = toSearchResult({ ...rest, DepartmentName: "Dept of Testing" })
     expect(result.company).toBe("Dept of Testing")
+  })
+})
+
+describe("buildDescription", () => {
+  test("renders non-empty sections with headings and bullets, skipping blanks", () => {
+    expect(
+      buildDescription({
+        JobSummary: "kept in summary, not here",
+        MajorDuties: ["Build pipelines.", "  "],
+        Education: "   ",
+        HowToApply: "Apply online.",
+      }),
+    ).toBe("Major duties:\n- Build pipelines.\n\nHow to apply:\nApply online.")
+  })
+
+  test("returns an empty string when there are no long-text sections", () => {
+    expect(buildDescription(undefined)).toBe("")
+    expect(buildDescription({ JobSummary: "x", MajorDuties: [] })).toBe("")
   })
 })

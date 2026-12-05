@@ -91,12 +91,25 @@ export interface JobDescriptor {
   PublicationStartDate?: string
   ApplicationCloseDate?: string
   UserArea?: {
-    Details?: {
-      JobSummary?: string
-      RemoteIndicator?: boolean
-      WhoMayApply?: { Name?: string; Code?: string }
-    }
+    Details?: JobDetails
   }
+}
+
+/** UserArea.Details per https://developer.usajobs.gov/api-reference/get-api-search */
+export interface JobDetails {
+  JobSummary?: string
+  RemoteIndicator?: boolean
+  WhoMayApply?: { Name?: string; Code?: string }
+  MajorDuties?: string[]
+  KeyRequirements?: string[]
+  Education?: string
+  Requirements?: string
+  Evaluations?: string
+  HowToApply?: string
+  WhatToExpectNext?: string
+  RequiredDocuments?: string
+  Benefits?: string
+  OtherInformation?: string
 }
 
 export interface ApiSearchResponse {

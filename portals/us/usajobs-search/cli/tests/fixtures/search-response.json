@@ -43,6 +43,11 @@
           "UserArea": {
             "Details": {
               "JobSummary": "About the Position: Join the USGS team to build geospatial software tools.",
+              "MajorDuties": ["Design and maintain geospatial data pipelines.", "Review code and mentor junior developers."],
+              "KeyRequirements": ["U.S. citizenship required."],
+              "Education": "",
+              "Requirements": "Applicants must have one year of specialized experience at the GS-11 level.",
+              "HowToApply": "Apply online through USAJOBS before the closing date.",
               "WhoMayApply": {
                 "Name": "Open to the public",
                 "Code": "15514"

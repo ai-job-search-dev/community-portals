@@ -1,4 +1,4 @@
-import { apiFetch, formatSalary, isoDate, stripInvisible, writeError, type ApiSearchResponse } from "../helpers.js"
+import { apiFetch, formatSalary, isoDate, stripInvisible, writeError, type ApiSearchResponse, type JobDetails } from "../helpers.js"
 
 export interface DetailOpts {
   id: string
@@ -21,6 +21,38 @@ interface DetailOutput {
   schedule: string
   whoMayApply: string
   summary: string
+  description: string
+}
+
+/**
+ * Assemble the announcement's long-text sections (duties, requirements, how to
+ * apply, ...) from UserArea.Details into one plain-text description. The search
+ * response already carries these, so detail needs no second request.
+ * Exported for tests.
+ */
+export function buildDescription(details: JobDetails | undefined): string {
+  if (!details) return ""
+  const sections: Array<[string, string | string[] | undefined]> = [
+    ["Major duties", details.MajorDuties],
+    ["Key requirements", details.KeyRequirements],
+    ["Requirements", details.Requirements],
+    ["Education", details.Education],
+    ["Evaluation", details.Evaluations],
+    ["Required documents", details.RequiredDocuments],
+    ["How to apply", details.HowToApply],
+    ["What to expect next", details.WhatToExpectNext],
+    ["Benefits", details.Benefits],
+    ["Other information", details.OtherInformation],
+  ]
+  return sections
+    .map(([heading, value]) => {
+      const body = Array.isArray(value)
+        ? value.map((v) => v.trim()).filter(Boolean).map((v) => `- ${v}`).join("\n")
+        : (value ?? "").trim()
+      return body ? `${heading}:\n${body}` : ""
+    })
+    .filter(Boolean)
+    .join("\n\n")
 }
 
 /**
@@ -94,6 +126,7 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
       schedule: d.PositionSchedule?.[0]?.Name ?? "",
       whoMayApply: d.UserArea?.Details?.WhoMayApply?.Name ?? "",
       summary: d.UserArea?.Details?.JobSummary ?? "",
+      description: buildDescription(d.UserArea?.Details),
     })
 
     if (opts.format === "json") {
@@ -126,5 +159,9 @@ function outputPlain(data: DetailOutput): void {
   if (data.summary) {
     console.log("")
     console.log(data.summary)
+  }
+  if (data.description) {
+    console.log("")
+    console.log(data.description)
   }
 }

@@ -148,6 +148,17 @@ describe("USAJobs CLI flag validation", () => {
       expect(requests[0].searchParams.get("Keyword")).toBe("nurse")
     })
 
+    test("detail emits the announcement's long-text sections as description", async () => {
+      const { result } = await runSearchFixture(["detail", "12345678"])
+      expect(result.exitCode).toBe(0)
+      const out = JSON.parse(result.stdout)
+      expect(out.matchedObjectId).toBe("12345678")
+      expect(out.summary).toContain("geospatial software tools")
+      expect(out.description).toContain("Major duties:\n- Design and maintain geospatial data pipelines.")
+      expect(out.description).toContain("How to apply:\nApply online through USAJOBS")
+      expect(out.description).not.toContain("Education:")
+    })
+
     test("--days above 60 exits 1 with BAD_ARG", async () => {
       const result = await runCLI(["search", "--days", "61"])
       expect(result.exitCode).toBe(1)
