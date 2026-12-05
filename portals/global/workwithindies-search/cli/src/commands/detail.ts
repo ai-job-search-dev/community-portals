@@ -15,7 +15,7 @@ export interface DetailOpts {
 }
 
 /**
- * Look a posting up in the feed. The board's terms forbid scraping its pages,
+ * Look a posting up in the feed. The portal reads nothing but the feed,
  * so the full description is not fetched: `description` is the feed summary,
  * and the posting URL is where a person (or /apply's own page read) gets the rest.
  */

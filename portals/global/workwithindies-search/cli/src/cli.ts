@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Self-contained CLI for searching indie game studio jobs in Work With Indies'
-// public RSS feed. Feed only: the board's terms forbid scraping its pages. No
+// public RSS feed. The board's terms forbid scraping the site or its content, so
+// the portal ships disabled; when enabled it reads only the feed. No
 // external CLI framework and zero runtime dependencies.
 
 import { CATEGORIES } from "./helpers.js"
@@ -77,7 +78,7 @@ SEARCH FLAGS
                           ${Object.keys(CATEGORIES).join(", ")}.
   --location, -l <text>   Substring of where the job can be done from: "Anywhere", "Europe",
                           "PT", "Copenhagen".
-  --jobage <days>         Posted within N days.
+  --jobage <days>         Posted within N days (items without a date are dropped).
   --page <n>              1-indexed page of the filtered list (25 results/page). Default 1.
   --limit, -n <n>         Cap results emitted (client-side).
   --format <fmt>          json (default) | table | plain.

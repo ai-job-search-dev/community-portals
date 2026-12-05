@@ -5,12 +5,13 @@ Recorded 2026-11-16. The site is built on Webflow.
 ## Access rules
 
 - `robots.txt` contains only a `Sitemap:` line: nothing is disallowed.
-- The [terms](https://www.workwithindies.com/terms) prohibit using the service "(i) to spam,
-  phish, pharm, pretext, spider, crawl, or scrape". The site links its RSS feed in its own
-  footer ("RSS"), which is the channel this skill uses.
-- **This skill fetches only the feed.** It never requests `/categories/<slug>`,
-  `/careers/<slug>` or any other HTML page, even though those are public, because parsing
-  them would be the scraping the terms forbid.
+- The [terms](https://www.workwithindies.com/terms) (last updated November 24, 2025, checked
+  2026-12-05) say "you are prohibited from using the site or its content: [...] (i) to spam,
+  phish, pharm, pretext, spider, crawl, or scrape". That covers the content, so the RSS feed
+  is included: **the portal ships with `enabled: false`.**
+- **When enabled, this skill fetches only the feed** the site links in its own footer
+  ("RSS"). It never requests `/categories/<slug>`, `/careers/<slug>` or any other HTML page,
+  to keep the load as small as possible.
 
 ## Feed (the only endpoint used)
 

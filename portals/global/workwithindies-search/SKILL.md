@@ -11,7 +11,7 @@ description: >
   developer"; Spanish: empleos en estudios indie, trabajo en videojuegos indie,
   estudios independientes de videojuegos.
 context: fork
-enabled: true  # set to false to keep this portal installed but have /scrape skip it
+enabled: false  # Work With Indies' terms forbid scraping its content - ships opt-in; read "Terms: off by default" below before setting true
 allowed-tools: Bash(bun run .agents/skills/workwithindies-search/cli/src/cli.ts *)
 ---
 
@@ -22,12 +22,19 @@ board for jobs with independent game developers. Most postings are remote ("work
 Anywhere" or a time-zone band). No authentication, no API key, **zero runtime
 dependencies**: it runs with just `bun`.
 
-## Feed only, by design
+## Terms: off by default
 
-The board's [terms](https://www.workwithindies.com/terms) forbid using the service "to
-spider, crawl, or scrape". This skill therefore reads **only the public RSS feed** the site
-links in its own footer (`/careers/rss.xml`) and never fetches or parses the site's pages.
-That has two consequences:
+The board's [terms](https://www.workwithindies.com/terms) (last updated November 24, 2025,
+checked 2026-12-05) say, under Prohibited Uses: "you are prohibited from using the site or
+its content: [...] (i) to spam, phish, pharm, pretext, spider, crawl, or scrape". The clause
+covers the content as well as the site, so it applies to the RSS feed too. This portal
+therefore ships with `enabled: false`. Switch it on only for your own job search, keep
+volume low, and do not republish or store the results.
+
+## Feed only
+
+When enabled, this skill reads **only the public RSS feed** the site links in its own footer
+(`/careers/rss.xml`) and never fetches or parses the site's pages. That has two consequences:
 
 - Coverage is the **newest 100 postings** (about 6-8 weeks). Older postings that are still
   open are not visible to this skill.
@@ -48,7 +55,7 @@ Key flags:
 - `--query <text>` / `-q <text>` - keywords. Optional: with no query, every feed posting is a candidate.
 - `--category <slug>` / `-c <slug>` - only postings tagged with one category: `art-animation`, `audio`, `business`, `design`, `marketing`, `production`, `programming`, `qa-cs`, `writing`.
 - `--location <text>` / `-l <text>` - substring of where the job can be done from: `Anywhere`, `Europe`, `PT`, `Copenhagen`.
-- `--jobage <days>` - posted within N days. Feed items without a parsable date are kept (an unknown date is not evidence that a posting is old).
+- `--jobage <days>` - posted within N days. Feed items without a parsable date are dropped, since their age is unknown.
 - `--page <n>` - page of the filtered list (25 per page; the feed itself has no paging).
 - `--limit <n>` / `-n <n>` - cap total results emitted.
 - `--format json|table|plain` - default `json`.
@@ -99,7 +106,7 @@ with exit code `1`.
 ## Notes
 
 - One request per command: the feed. `robots.txt` places no restrictions; the terms are
-  what limit this skill to the feed.
+  why this skill ships disabled (see "Terms: off by default").
 - `location` is the studio's own phrasing of where you can work from: a place
   ("Copenhagen, DK"), a region ("Europe", "Brazil or LATAM") or a time-zone band
   ("PT ± 3 hours", "US/Canada time zones"). A time-zone band is not a residency rule, but

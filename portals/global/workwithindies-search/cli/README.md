@@ -9,7 +9,9 @@ public RSS feed (the 100 newest postings, mostly remote).
 for development: it installs the TypeScript compiler and `@types/bun` that `bun run typecheck`
 uses. Running the CLI needs nothing but `bun`.
 
-> **Feed only.** The board's terms forbid scraping, so this CLI never fetches or parses the
+> **Off by default.** The board's terms prohibit using "the site or its content" to "spider,
+> crawl, or scrape", which covers the feed too, so the portal ships with `enabled: false`
+> (see `SKILL.md`). When enabled, this CLI reads only the RSS feed and never fetches the
 > site's HTML pages. Search covers the newest 100 postings; `detail` returns the feed
 > summary, not the full description.
 
@@ -40,7 +42,7 @@ bun run src/cli.ts detail creature-unity-gameplay-tools-programmer --format plai
 | `--query` | `-q` | Keywords, client-side: all words, `"phrase"`, `-exclude`. |
 | `--category` | `-c` | Category slug: `programming`, `design`, `art-animation`, ... |
 | `--location` | `-l` | Substring of where-from: `anywhere`, `europe`, `PT`. |
-| `--jobage` | | Posted within N days. Items without a parsable date are kept. |
+| `--jobage` | | Posted within N days. Items without a parsable date are dropped. |
 | `--page` | | Page of the filtered list (25 per page). |
 | `--limit` | `-n` | Cap results emitted. |
 | `--format` | | `json` (default), `table`, `plain`. |
