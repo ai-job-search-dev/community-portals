@@ -1,0 +1,128 @@
+{
+ "stellenangebotsart": "ARBEIT",
+ "stellenangebotsTitel": "Data Engineer (m/w/d) Data Platforms & AI",
+ "stellenangebotsBeschreibung": "# Data Engineer (m/w/d) Data Platforms & AI\n\n## Hybrid für unsere Standorte Berlin, Dresden, Düsseldorf, Frankfurt, Hamburg, Karlsruhe, Kassel, Köln, Mannheim, München und Stuttgart\n\n### Über uns\n\nDie PTA ist seit 1969 IT-Beratungspartner für Unternehmen aus Branchen wie Versicherung, Energie und Handel. Familiengeführt, hersteller- und kapitalmarktunabhängig, mit über 400 Mitarbeitenden in der PTA-Gruppe. Für unsere Kunden heißt das: Wir empfehlen die Lösung, die zu ihrer Datenlandschaft passt, nicht die eines bestimmten Anbieters.\n\n**Worum es geht?**\nKI braucht ein Fundament. Sie bauen es.\nUnternehmen wollen KI produktiv nutzen und scheitern dabei oft an ihren Daten. Genau dort setzen Sie an: nicht beim Chatbot, sondern beim belastbaren Datenfundament darunter. Sie verstehen Datenplattformen und Datenströme in der Tiefe, bauen und betreiben sie mit KI-Agenten effizienter und machen sie für KI-Anwendungen nutzbar.\n\n### Ihre Aufgaben\n\n- **Kunden beraten:** Sie denken sich in die Fachlichkeit und Datenlandschaft immer neuer Kunden ein, verstehen deren Ziele und beraten sie bei Produktauswahl, Migrationspfaden und Zielbild.\n- **Datenplattformen bauen:** Sie konzipieren Data Warehouses, Data Lakes und Lakehouses, on premises oder in der Cloud (Azure, AWS, GCP), bauen sie auf und entwickeln sie weiter, vom Ingest bis zur Bereitstellung für Fachbereiche, Reporting und KI-Anwendungen.\n- **Datenströme gestalten:** Sie entwerfen zeitgesteuerte und eventgetriebene Datenströme zwischen operativen Systemen und Plattform (ETL/ELT, Streaming, Schnittstellen). Je nach Projekt arbeiten Sie mal stärker an der Plattform, mal an den Datenströmen und wachsen so in beide Welten hinein.\n- **Performance sichern:** Sie legen transaktionale (OLTP) und analytische Systeme (OLAP) so aus, dass sie auch unter Last und bei großen Datenmengen zuverlässig laufen, und analysieren Engpässe gezielt.\n- **KI-gestützt entwickeln:** Pipelines, Transformationen, Tests und Migrationen setzen Sie spezifikationsgetrieben mit KI-Agenten wie Claude Code, GitHub Copilot oder Codex um, automatisiert über CI/CD. Mit Tests, Reviews und Datenqualitätsprüfungen sorgen Sie dafür, dass die Ergebnisse fachlich und technisch überzeugen.\n- **Daten für Agenten erschließen:** Sie bauen semantische Schichten, Metadaten und Zugänge wie MCP-Server oder CLI-Werkzeuge, nutzen die KI-Funktionen der Datenplattformen und binden bei Bedarf auch unstrukturierte Dokumente an (RAG). Im Datenbetrieb führen Sie agentische Automatisierung ein, etwa für Datenqualität, Monitoring und Fehleranalyse, mit klaren Leitplanken für Rechte, Kosten und Nachvollziehbarkeit.\n- **Verantwortung übernehmen:** Sie arbeiten in agilen Projektteams eng mit Kollegen und Kunden zusammen, übernehmen mit wachsender Erfahrung die fachliche Verantwortung für Arbeitspakete und Teilprojekte und geben Ihr Wissen in internen Formaten weiter.\n",
+ "arbeitszeitSchichtNachtWochenende": false,
+ "arbeitszeitTeilzeitAbend": false,
+ "arbeitszeitTeilzeitNachmittag": false,
+ "arbeitszeitTeilzeitVormittag": false,
+ "arbeitszeitTeilzeitFlexibel": false,
+ "arbeitszeitVollzeit": true,
+ "eintrittszeitraum": {
+  "von": "2026-11-27"
+ },
+ "verguetungsangabe": "JAHRESGEHALT",
+ "artDerVerguetung": "GEHALTSSPANNE",
+ "gehaltsspanneVon": 65000.0,
+ "gehaltsspanneBis": 88000.0,
+ "vertragsdauer": "UNBEFRISTET",
+ "stellenlokationen": [
+  {
+   "adresse": {
+    "ort": "Düsseldorf",
+    "region": "NORDRHEIN_WESTFALEN",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 51.2383035,
+   "laenge": 6.8172724
+  },
+  {
+   "adresse": {
+    "strasse": "Weberstr.",
+    "hausnummer": "2 -4",
+    "plz": "68165",
+    "ort": "Mannheim",
+    "region": "BADEN_WUERTTEMBERG",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 49.4765758,
+   "laenge": 8.4860983
+  },
+  {
+   "adresse": {
+    "ort": "München",
+    "region": "BAYERN",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 48.1521044,
+   "laenge": 11.5502024
+  },
+  {
+   "adresse": {
+    "ort": "Berlin",
+    "region": "BERLIN",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 52.4926833,
+   "laenge": 13.4025753
+  },
+  {
+   "adresse": {
+    "ort": "Köln",
+    "region": "NORDRHEIN_WESTFALEN",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 50.9455298,
+   "laenge": 6.970144
+  },
+  {
+   "adresse": {
+    "ort": "Karlsruhe, Baden",
+    "region": "BADEN_WUERTTEMBERG",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 49.0069955,
+   "laenge": 8.4139873
+  },
+  {
+   "adresse": {
+    "ort": "Stuttgart",
+    "region": "BADEN_WUERTTEMBERG",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 48.7747721,
+   "laenge": 9.1745798
+  },
+  {
+   "adresse": {
+    "ort": "Kassel, Hessen",
+    "region": "HESSEN",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 51.3124127,
+   "laenge": 9.4720015
+  },
+  {
+   "adresse": {
+    "ort": "Frankfurt am Main",
+    "region": "HESSEN",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 50.1186835,
+   "laenge": 8.639339
+  },
+  {
+   "adresse": {
+    "ort": "Hamburg",
+    "region": "HAMBURG",
+    "land": "DEUTSCHLAND"
+   },
+   "breite": 53.5460482,
+   "laenge": 10.0393137
+  }
+ ],
+ "homeofficemoeglich": true,
+ "homeofficetyp": "NACH_VEREINBARUNG",
+ "veroeffentlichungszeitraum": {
+  "von": "2026-11-26"
+ },
+ "datumErsteVeroeffentlichung": "2026-11-26",
+ "aenderungsdatum": "2026-11-27T10:15:01.645",
+ "istBetreut": true,
+ "hauptberuf": "Data Engineer",
+ "firma": "PTA GmbH",
+ "arbeitgeberKundennummerHash": "3shgx7xsTBfp0o817c01KJwPa6wvxoXykmt6BcPNLM0=",
+ "allianzpartnerUrl": "http://www.arbeitsagentur.de",
+ "allianzpartnerName": "arbeitsagentur.de",
+ "referenznummer": "10001-1004076906-S"
+}

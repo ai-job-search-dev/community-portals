@@ -59,6 +59,15 @@ it at a local instance is a one-line change:
 FREEHIRE_API_URL=http://localhost:8080 bun run .agents/skills/freehire-search/cli/src/cli.ts search -q "go"
 ```
 
+A self-hosted instance serves its web pages on a different origin than the API
+(docker-compose: API on `:8080`, frontend on `:8090`). Set `FREEHIRE_WEB_URL` to the
+frontend so that a result whose posting has no employer link points at a page that
+exists; without it those links use the API origin:
+
+```bash
+FREEHIRE_API_URL=http://localhost:8080 FREEHIRE_WEB_URL=http://localhost:8090 bun run .agents/skills/freehire-search/cli/src/cli.ts search -q "go"
+```
+
 Caveat: standing up the *API* is light, but keeping a *full, continuously-fresh*
 mirror (millions of postings across ~50 platforms) is resource-heavy — a
 self-hoster would either crawl a scoped subset of sources or point the env var back
