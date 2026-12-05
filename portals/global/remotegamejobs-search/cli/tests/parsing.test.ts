@@ -75,6 +75,11 @@ describe("feed dates and client-side filters", () => {
     expect(ids(14)).toEqual([])
     expect(ids(40)).toEqual(["skymap-games-multiplayer-engineer-unity-remote-job"])
   })
+
+  test("--jobage drops postings the feed dates in the future", () => {
+    const future = new Map(dates).set("skymap-games-multiplayer-engineer-unity-remote-job", "2026-11-20")
+    expect(finish(cards, future, { jobage: 14, format: "json" }, NOW)).toEqual([])
+  })
 })
 
 describe("parseDetail on the captured posting page", () => {

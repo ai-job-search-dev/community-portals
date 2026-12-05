@@ -51,7 +51,7 @@ export function finish(cards: JobCard[], dates: Map<string, string>, opts: Searc
     // cannot be shown to be within the window and are dropped.
     out = out.filter((c) => {
       const age = ageInDays(c.date, now)
-      return age !== null && age <= opts.jobage!
+      return age !== null && age >= 0 && age <= opts.jobage!
     })
   }
   return out
