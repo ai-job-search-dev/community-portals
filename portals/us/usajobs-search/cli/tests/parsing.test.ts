@@ -138,6 +138,10 @@ describe("buildDescription", () => {
     ).toBe("Major duties:\n- Build pipelines.\n\nHow to apply:\nApply online.")
   })
 
+  test("renders MajorDuties given as text instead of a list", () => {
+    expect(buildDescription({ MajorDuties: "  Build pipelines.  " })).toBe("Major duties:\nBuild pipelines.")
+  })
+
   test("returns an empty string when there are no long-text sections", () => {
     expect(buildDescription(undefined)).toBe("")
     expect(buildDescription({ JobSummary: "x", MajorDuties: [] })).toBe("")

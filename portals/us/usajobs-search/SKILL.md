@@ -10,7 +10,7 @@ description: >
   Trigger phrases: federal job, government job, agency hiring, USA jobs,
   civil service, federal position, work for the government.
 context: fork
-enabled: false  # needs USAJOBS_API_KEY and USAJOBS_EMAIL; read "robots.txt and terms" below before enabling
+enabled: false  # data.usajobs.gov/robots.txt disallows the API path; keep off until permission is confirmed (see "robots.txt and terms")
 allowed-tools: Bash(bun run .agents/skills/usajobs-search/cli/src/cli.ts *)
 ---
 
@@ -38,7 +38,10 @@ branch agencies** and many legislative/judicial branch roles.
    export USAJOBS_API_KEY="the-key-usajobs-issued-you"
    export USAJOBS_EMAIL="the-email-you-registered-with@example.com"
    ```
-3. Read [robots.txt and terms](#robotstxt-and-terms), then set `enabled: true` in this SKILL.md.
+3. Leave `enabled: false`. `data.usajobs.gov/robots.txt` disallows the API path this skill
+   calls, and permission for registered API clients has not been confirmed (see
+   [robots.txt and terms](#robotstxt-and-terms)). This step changes only once that
+   permission is documented here.
 
 ## When to use this skill
 
@@ -59,8 +62,10 @@ Query syntax: per the [Search API reference](https://developer.usajobs.gov/api-r
 `Keyword` "will search for all of the words specified (or synonyms of the word) throughout
 the job announcement", so every word must match, in any order, and synonyms may widen the
 results. The docs say nothing about phrase quoting or operators (`OR`, `-word`, wildcards),
-and this has not been tested live, so send plain words and treat quotes and operators as
-unsupported.
+and this has not been tested live, so send plain words: treat quote characters and
+operators *inside* the keyword as unsupported. Shell quotes that keep a multi-word keyword
+together (`-q "software engineer"`) are fine; the shell removes them before the CLI sees
+the value.
 
 Key flags:
 - `--keyword <text>` / `-q <text>` — keywords (title, skill, agency). Optional.
@@ -162,7 +167,8 @@ Checked 2026-12-05.
   429/5xx (up to 5 retries).
 
 This skill ships `enabled: false` because it needs an API key and because of the
-robots.txt conflict above. Enable it only once you have read both.
+robots.txt conflict above. Do not enable it until permission for registered API clients
+is confirmed and documented in this section.
 
 ## Notes
 

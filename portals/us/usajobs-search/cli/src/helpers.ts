@@ -100,8 +100,9 @@ export interface JobDetails {
   JobSummary?: string
   RemoteIndicator?: boolean
   WhoMayApply?: { Name?: string; Code?: string }
-  MajorDuties?: string[]
-  KeyRequirements?: string[]
+  // The docs don't pin these as lists; accept text too.
+  MajorDuties?: string | string[]
+  KeyRequirements?: string | string[]
   Education?: string
   Requirements?: string
   Evaluations?: string
