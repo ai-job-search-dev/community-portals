@@ -28,8 +28,9 @@ The board's [terms](https://www.workwithindies.com/terms) (last updated November
 checked 2026-12-05) say, under Prohibited Uses: "you are prohibited from using the site or
 its content: [...] (i) to spam, phish, pharm, pretext, spider, crawl, or scrape". The clause
 covers the content as well as the site, so it applies to the RSS feed too. This portal
-therefore ships with `enabled: false`. Switch it on only for your own job search, keep
-volume low, and do not republish or store the results.
+therefore ships with `enabled: false`. Personal use is not an exception to that clause: do
+not enable it without explicit permission from Work With Indies. If you have that
+permission, keep volume low and do not republish or store the results.
 
 ## Feed only
 
@@ -55,7 +56,7 @@ Key flags:
 - `--query <text>` / `-q <text>` - keywords. Optional: with no query, every feed posting is a candidate.
 - `--category <slug>` / `-c <slug>` - only postings tagged with one category: `art-animation`, `audio`, `business`, `design`, `marketing`, `production`, `programming`, `qa-cs`, `writing`.
 - `--location <text>` / `-l <text>` - substring of where the job can be done from: `Anywhere`, `Europe`, `PT`, `Copenhagen`.
-- `--jobage <days>` - posted within N days. Feed items without a parsable date are dropped, since their age is unknown.
+- `--jobage <days>` - posted within N days. Feed items without a parsable date are dropped, since their age is unknown, and so are items dated in the future.
 - `--page <n>` - page of the filtered list (25 per page; the feed itself has no paging).
 - `--limit <n>` / `-n <n>` - cap total results emitted.
 - `--format json|table|plain` - default `json`.
