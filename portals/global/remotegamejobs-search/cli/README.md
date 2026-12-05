@@ -40,7 +40,7 @@ bun run src/cli.ts detail skymap-games-multiplayer-engineer-unity-remote-job --f
 | `--query` | `-q` | Full-text keywords (all words must match; quotes ignored). |
 | `--category` | `-c` | `programming`, `design`, `art-and-animation`, ... |
 | `--location` | `-l` | Substring of the remote scope: `worldwide`, `europe`, `canada`, `utc`. |
-| `--jobage` | | Posted within N days (dates from the RSS feed; postings the feed doesn't cover have `date: null` and are kept). |
+| `--jobage` | | Posted within N days (dates from the RSS feed; postings the feed doesn't cover have no date and are dropped). |
 | `--limit` | `-n` | Cap results emitted. |
 | `--format` | | `json` (default), `table`, `plain`. |
 

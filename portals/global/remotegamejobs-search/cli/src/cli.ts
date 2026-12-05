@@ -76,7 +76,7 @@ SEARCH FLAGS
   --location, -l <text>   Substring of the posting's remote scope: "worldwide", "europe",
                           "canada", "utc".
   --jobage <days>         Posted within N days (dates come from the RSS feed; postings older
-                          than the feed are undated and kept).
+                          than the feed are undated and dropped).
   --limit, -n <n>         Cap results emitted (client-side).
   --format <fmt>          json (default) | table | plain.
 

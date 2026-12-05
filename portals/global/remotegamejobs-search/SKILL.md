@@ -25,8 +25,10 @@ runtime dependencies**: it runs with just `bun`.
 
 ## ⚠️ Personal use only
 
-The board's [terms](https://remotegamejobs.com/terms) license its content "for your
-information and personal use only" and for "personal, non-commercial use". Use this skill
+The board's [terms](https://remotegamejobs.com/terms) (updated 6 September 2026, checked
+2026-12-05) say the content is provided "for your information and personal use only" and
+grant "a limited license to access and use the Site [...] solely for your personal,
+non-commercial use". They do not restrict automated access, so the portal ships enabled. Use this skill
 for your own job search, keep volume low (one search per term, details only for promising
 postings), and don't use it commercially or to collect data in bulk.
 
@@ -44,7 +46,7 @@ Key flags:
 - `--query <text>` / `-q <text>` - keywords, matched against the whole posting. Recommended.
 - `--category <slug>` / `-c <slug>` - one category: `programming`, `design`, `art-and-animation`, `production`, `quality-assurance`, `community-management`, `sales-marketing`, `music-sound-design`, `writing`, `voice-acting`, `business-analysis`. With `--query`, the two lists are intersected.
 - `--location <text>` / `-l <text>` - substring of the remote scope: `worldwide`, `europe`, `canada`, `utc`.
-- `--jobage <days>` - posted within N days. Dates come from the board's RSS feed (cards carry none); postings older than the feed are undated and kept for any N, so `--jobage` narrows the dated postings only.
+- `--jobage <days>` - posted within N days. Dates come from the board's RSS feed (cards carry none); postings older than the feed are undated and dropped, since their age is unknown, so `--jobage` only returns postings the feed covers.
 - `--limit <n>` / `-n <n>` - cap total results emitted.
 - `--format json|table|plain` - default `json`.
 
