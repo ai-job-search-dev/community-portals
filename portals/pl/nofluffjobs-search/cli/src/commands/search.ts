@@ -21,7 +21,7 @@ export interface SearchOpts {
   category?: string
   seniority?: string
   page: number
-  /** Read the 10-page cumulative view (offers 1..200) in one request. */
+  /** Read the deepest cumulative view (offers 1..100) in one request. */
   all?: boolean
   jobage?: number
   dates: boolean
@@ -29,8 +29,14 @@ export interface SearchOpts {
   format: "json" | "table" | "plain"
 }
 
-/** Hard cap for --all: the 10-page view, 200 offers. Not configurable. */
-export const MAX_PAGES = 10
+/**
+ * The page --all requests. The portal accumulates 20 offers per page and stops
+ * at 100: ?page=5 returns offers 1..100, and every later page returns the same
+ * 100 (verified live 2026-12-05). Not configurable.
+ */
+export const MAX_PAGES = 5
+/** Offers the deepest cumulative view holds. */
+export const MAX_OFFERS = 100
 /** Detail-page date fallbacks per search, for results the page state left undated. */
 export const MAX_ENRICHED = 30
 
@@ -48,8 +54,8 @@ export function buildSearchUrl(opts: SearchOpts): string {
   // Always newest-first, never relevance: under relevance a fresh posting can
   // rank below the --limit cut-off and be silently missed. Not a flag on purpose.
   params.push("sort=newest")
-  // The portal accumulates (?page=N returns offers 1..20N), so --all is the
-  // 10-page view in a single request rather than ten.
+  // The portal accumulates (?page=N returns offers 1..20N, up to 100), so --all
+  // is the 5-page view in a single request rather than five.
   const page = opts.all ? MAX_PAGES : opts.page
   if (page > 1) params.push(`page=${page}`)
   return BASE + SEARCH_PATH + `?${params.join("&")}`
@@ -94,8 +100,15 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
     return 1
   }
 
+  // Dates and the true match count come free from the page's embedded state.
+  const { dates, total } = listingDates(html)
   let results = parseCards(mainListing(html))
-  if (results.length === 0 && !/nfj-postings-item/.test(html)) {
+  // A query with no matches still renders a block of recommended offers, outside
+  // any search list; the state's totalCount of 0 is what says they are filler.
+  if (total === 0) results = []
+  // No cards parsed is a markup change when the state says there are matches,
+  // or, with no usable state, when the page carries no card marker at all.
+  if (results.length === 0 && (total !== null ? total > 0 : !/nfj-postings-item/.test(html))) {
     writeError(
       "nofluffjobs.com returned a page with no posting cards - the site's markup has probably changed; see url-reference.md for the parsing anchors",
       "PARSE_FAILED",
@@ -103,9 +116,8 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
     return 1
   }
 
-  // Dates come free from the page's embedded state. Only results it leaves
-  // undated fall back to a detail-page request each, capped at MAX_ENRICHED.
-  const { dates, total } = listingDates(html)
+  // Only results the state leaves undated fall back to a detail-page request
+  // each, capped at MAX_ENRICHED.
   results = results.map((r) => ({ ...r, date: dates.get(r.id) ?? r.date }))
   const fetchedCount = results.length
 
@@ -122,17 +134,30 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
       results = results.map((r) => (enriched.has(r.id) ? { ...r, date: enriched.get(r.id) ?? null } : r))
     }
   }
+  // Past the cap, or when a lookup fails, a result stays undated, and --jobage
+  // keeps undated results. Say so rather than pass them off as in the window.
+  const undatedCount = results.filter((r) => !r.date).length
+  if ((opts.dates || opts.jobage !== undefined) && undatedCount > 0) {
+    process.stderr.write(
+      JSON.stringify({
+        warning: `${undatedCount} result(s) have no known publication date${
+          opts.jobage !== undefined ? " and were kept by --jobage unfiltered" : ""
+        } - the page state did not date them and the detail-page fallback is capped at ${MAX_ENRICHED} or failed`,
+        code: "DATES_INCOMPLETE",
+      }) + "\n",
+    )
+  }
   if (opts.jobage !== undefined) {
     results = filterByAge(results, opts.jobage)
     if (limit !== undefined) results = results.slice(0, limit)
   }
 
-  // More matches on the portal than the 10-page view returned: some were not read.
+  // More matches on the portal than the deepest view returned: some were not read.
   const truncated = Boolean(opts.all) && total !== null && total > fetchedCount
   if (truncated) {
     process.stderr.write(
       JSON.stringify({
-        warning: `--all read the ${MAX_PAGES}-page view (${fetchedCount} of ${total} matches) - narrow the query, or postings beyond it are missed`,
+        warning: `--all read the portal's deepest view (${fetchedCount} of ${total} matches; it stops at ${MAX_OFFERS}) - narrow the query, or postings beyond it are missed`,
         code: "PAGE_CAP_REACHED",
       }) + "\n",
     )

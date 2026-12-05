@@ -32,9 +32,11 @@ describe("flag validation", () => {
   })
 
   test("a zero or negative --page is rejected", async () => {
-    const r = await runCLI(["search", "--page", "0"])
-    expect(r.exitCode).toBe(1)
-    expect(stderrJSON(r.stderr).code).toBe("BAD_ARG")
+    for (const page of ["0", "-1"]) {
+      const r = await runCLI(["search", "--page", page])
+      expect(r.exitCode).toBe(1)
+      expect(stderrJSON(r.stderr).code).toBe("BAD_ARG")
+    }
   })
 
   test("a seniority outside the vocabulary is rejected", async () => {

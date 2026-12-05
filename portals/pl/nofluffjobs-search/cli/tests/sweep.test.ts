@@ -61,12 +61,12 @@ describe("dates from the page state", () => {
 })
 
 describe("--all", () => {
-  test("fetches the 10-page cumulative view in a single request", async () => {
+  test("fetches the deepest (page 5, 100-offer) cumulative view in a single request", async () => {
     const requests = mock(page([{ slug: "a", posted: iso(0) }], 1))
     const out = captureStdout()
     await runSearch({ ...base, all: true })
     expect(requests).toHaveLength(1)
-    expect(requests[0].searchParams.get("page")).toBe("10")
+    expect(requests[0].searchParams.get("page")).toBe("5")
     expect(JSON.parse(out()).meta).toMatchObject({ count: 1, total: 1, truncated: false })
   })
 

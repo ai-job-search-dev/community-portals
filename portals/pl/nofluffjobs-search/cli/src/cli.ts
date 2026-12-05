@@ -28,7 +28,9 @@ function parseFlags(argv: string[]): Flags {
     if (a.startsWith("--") || a.startsWith("-")) {
       const key = alias[a.replace(/^-+/, "")] ?? a.replace(/^-+/, "")
       const next = argv[i + 1]
-      if (BOOLEAN_FLAGS.has(key) || next === undefined || next.startsWith("-")) {
+      // A negative number is a value, not a flag: `--page -1` must reach the
+      // range check, not fail as an unknown flag "--1".
+      if (BOOLEAN_FLAGS.has(key) || next === undefined || (next.startsWith("-") && !/^-\d+$/.test(next))) {
         flags[key] = true
       } else {
         flags[key] = next
@@ -53,8 +55,9 @@ SEARCH FLAGS
   --category, -c <slug>   backend | frontend | fullstack | devops | testing | data | mobile | ...
   --seniority <level>     trainee | junior | mid | senior | expert
   --page <n>              1-indexed. The portal accumulates: page N returns
-                          offers 1..20N, de-duplicated. Default 1.
-  --all                   Read the 10-page view (offers 1..200) in ONE request. Hard
+                          offers 1..20N, de-duplicated, up to 100 (page 5;
+                          later pages repeat it). Default 1.
+  --all                   Read the deepest view (offers 1..100) in ONE request. Hard
                           cap; conflicts with --page. If the portal holds more
                           matches, meta.truncated is set and PAGE_CAP_REACHED warned.
   --dates                 Fill each result's publication date. Free: read from the
@@ -148,7 +151,7 @@ async function main(): Promise<number> {
     // Whole-string integer check: parseInt would accept "10oops" as 10 and
     // truncate "1.5" to 1.
     const parseIntFlag = (name: string, raw: string | boolean | string[]): number | null => {
-      const val = /^\d+$/.test(String(raw)) ? Number(raw) : NaN
+      const val = /^-?\d+$/.test(String(raw)) ? Number(raw) : NaN
       if (!Number.isSafeInteger(val)) {
         process.stderr.write(
           JSON.stringify({ error: `--${name} must be a whole number, got "${raw}"`, code: "BAD_ARG" }) + "\n",
@@ -196,7 +199,7 @@ async function main(): Promise<number> {
     if (flags.all === true && flags.page !== undefined) {
       process.stderr.write(
         JSON.stringify({
-          error: "--all reads the 10-page view from the first page; it cannot be combined with --page",
+          error: "--all reads the 100-offer view from the first page; it cannot be combined with --page",
           code: "CONFLICTING_PAGE_FLAGS",
         }) + "\n",
       )

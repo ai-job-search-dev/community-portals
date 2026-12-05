@@ -165,37 +165,40 @@ export function allTextAfterDataCy(chunk: string, name: string): string[] {
   return out
 }
 
-/**
- * "900 – 1 100 PLN / day" / "80 – 130 PLN / h" / "18 000 PLN / mth" -> a band.
- * Returns null when the offer shows no rate (rare on this portal, which requires
- * salary disclosure, but promoted and external listings can omit it).
- */
 const CURRENCY_RE = /\b(PLN|EUR|USD|GBP|CHF|CZK|HUF|SEK|NOK|DKK)\b/i
 
 /**
- * "900", "1 100", "18 000", "1.5M", "120" -> a number.
+ * "900", "1 100", "18 000", "1.5M", "28.87", "120" -> a number.
  *
  * The portal abbreviates large amounts ("1.5M - 2.5M HUF"), so a dot or comma
- * next to a K/M suffix is a decimal point, while on its own it is a thousands
- * separator ("18.000"). Reading "1.5M" as 1 silently understates a salary by six
- * orders of magnitude, which is worse than reporting none.
+ * next to a K/M suffix is a decimal point. Hourly rates carry grosze ("28.87+"
+ * PLN / h), so a dot or comma followed by one or two final digits is a decimal
+ * point too. Otherwise it is a thousands separator ("18.000"). Reading "1.5M" as
+ * 1, or "28.87" as 2887, misstates a salary by orders of magnitude, which is
+ * worse than reporting none.
  */
 export function parseAmount(token: string): number | null {
   const m = /(\d[\d\s\u00a0.,]*)\s*([KkMm])?/.exec(token)
   if (!m) return null
   const suffix = m[2]?.toLowerCase() ?? null
-  const digits = m[1]!.replace(/[\s\u00a0]/g, "")
-  const normalized = suffix ? digits.replace(",", ".") : digits.replace(/[.,]/g, "")
+  const digits = m[1]!.replace(/[\s\u00a0]/g, "").replace(/[.,]+$/, "")
+  const decimal = /[.,](\d{1,2})$/.exec(digits)
+  const normalized = suffix
+    ? digits.replace(",", ".")
+    : decimal
+      ? `${digits.slice(0, decimal.index).replace(/[.,]/g, "")}.${decimal[1]}`
+      : digits.replace(/[.,]/g, "")
   const n = parseFloat(normalized)
   if (!Number.isFinite(n)) return null
   const scale = suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1
-  return Math.round(n * scale)
+  return Math.round(n * scale * 100) / 100
 }
 
 /**
  * "900 - 1 100 PLN / day", "80 - 130 PLN / h", "1.5M - 2.5M HUF / month" -> a band.
- * Returns null when the offer shows no rate (rare on this portal, which requires
- * salary disclosure, but promoted and external listings can omit it).
+ * Returns null when the offer shows no rate. Many do not: cards reading
+ * "Zarobki po ostatniej rozmowie", "Sprawdź zarobki" or "Zarobki na pierwszej
+ * rozmowie" carry no amount (28 of 100 `java` results on 2026-12-05).
  */
 export function parseSalaryText(raw: string | null): SalaryBand | null {
   if (!raw) return null
@@ -297,7 +300,11 @@ export function parseCard(chunk: string): JobCard | null {
       chunk,
       /<nfj-posting-item-city[^>]*data-cy="location on the job offer listing"[^>]*>/i,
       "</nfj-posting-item-city>",
-    ) ?? textAfterDataCy(chunk, "location on the job offer listing")
+    ) ??
+    // The flattened card puts the city straight inside the span today, but read
+    // the element's whole inner text so a leading <inline-icon> cannot hide it.
+    innerText(chunk, /<span[^>]*data-cy="location on the job offer listing"[^>]*>/i, "</span>") ??
+    textAfterDataCy(chunk, "location on the job offer listing")
   const contractType = textAfterDataCy(chunk, "contract type on the job offer listing")
   const salaryBlock =
     /<nfj-posting-item-salary[\s\S]*?<\/nfj-posting-item-salary>/.exec(chunk)?.[0] ??
@@ -313,8 +320,8 @@ export function parseCard(chunk: string): JobCard | null {
     title,
     company,
     location,
-    // Listing cards carry no publication date; `--dates`/`--jobage` fill this in
-    // from each posting's detail page. Null here means "not fetched", never "old".
+    // Listing cards carry no publication date; runSearch fills it from the page's
+    // embedded state (listingDates). Null here means "not known", never "old".
     date: null,
     url: `${BASE}${DETAIL_PATH}/${slug}`,
     // The contract-type badge ("B2B" / "UoP") sits in its own span now rather
@@ -405,7 +412,7 @@ export function parseAllSalaries(html: string): SalaryBand[] {
   const blocks = [
     ...region.matchAll(/<common-posting-salaries-list[\s\S]*?<\/common-posting-salaries-list>/g),
     ...region.matchAll(/<nfj-posting-item-salary[\s\S]*?<\/nfj-posting-item-salary>/g),
-  ]
+  ].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
   const out: SalaryBand[] = []
   const seen = new Set<string>()
   for (const b of blocks) {
@@ -417,6 +424,31 @@ export function parseAllSalaries(html: string): SalaryBand[] {
     out.push(band)
   }
   return out
+}
+
+/**
+ * The detail page's own location, for when JSON-LD has no address (the
+ * similar-offers list never contains the posting itself, so the card fallback
+ * cannot help). A remote posting has no `jobLocation` at all: its JSON-LD says
+ * `jobLocationType: "TELECOMMUTE"` and the header carries
+ * `data-cy="location_remote"`. Otherwise the header's `data-cy="location_pin"`
+ * reads "City" or "City, Street". Read from mainRegion: the similar-offers cards
+ * below carry other postings' cities.
+ */
+function pageLocation(html: string, posting: Record<string, unknown> | null): string | null {
+  const region = mainRegion(html)
+  const remote = innerText(region, /<[a-z-]+[^>]*data-cy="location_remote"[^>]*>/i, "<")
+  if (remote) return remote
+  if (posting?.jobLocationType === "TELECOMMUTE") return "Remote"
+  const pin = innerText(region, /<span[^>]*data-cy="location_pin"[^>]*>\s*<span[^>]*>/i, "</span>")
+  if (pin) return pin.split(",")[0]!.trim() || null
+  // Older markup: the card city widget inside the posting header.
+  const city = innerText(
+    region,
+    /<nfj-posting-item-city[^>]*data-cy="location on the job offer listing"[^>]*>/i,
+    "</nfj-posting-item-city>",
+  )
+  return city ? city.replace(/\+\s*\d+\s*$/, "").trim() || null : null
 }
 
 export function parseJobDetail(html: string, id: string): JobDetail | null {
@@ -454,21 +486,11 @@ export function parseJobDetail(html: string, id: string): JobDetail | null {
   // the upper bound, so the parsed widgets win when both exist.
   const bands = parseAllSalaries(html)
 
-  // The detail page's own city widget, used when JSON-LD omits the address (the
-  // similar-offers list on the page never contains the posting itself, so the
-  // card fallback cannot help here). Read from mainRegion: the similar-offers
-  // cards carry the same widget, with other postings' cities.
-  const pageCity = innerText(
-    mainRegion(html),
-    /<nfj-posting-item-city[^>]*data-cy="location on the job offer listing"[^>]*>/i,
-    "</nfj-posting-item-city>",
-  )
-
   return {
     id,
     title,
     company: str(org?.name) ?? card?.company ?? null,
-    location: str(address?.addressLocality) ?? card?.location ?? (pageCity ? pageCity.replace(/\+\s*\d+\s*$/, "").trim() || null : null),
+    location: str(address?.addressLocality) ?? card?.location ?? pageLocation(html, posting),
     date: str(posting?.datePosted),
     url: `${BASE}${DETAIL_PATH}/${id}`,
     salary: bands[0] ?? ldSalary ?? card?.salary ?? null,
@@ -491,7 +513,12 @@ export function filterByAge(cards: JobCard[], days: number): JobCard[] {
   // `date` is day-granular, so compare calendar days: a posting dated on the
   // cutoff's own day may be only hours old and must be kept. Comparing its
   // midnight against now - N*24h dropped yesterday's postings under --jobage 1.
-  const cutoffDay = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10)
+  // A window reaching before the earliest date JavaScript can represent (about
+  // 271,000 years back) excludes nothing; building that cutoff as a Date would
+  // throw "Invalid Date" instead.
+  const cutoffMs = Date.now() - days * 86400000
+  if (!Number.isFinite(cutoffMs) || cutoffMs < -8.64e15) return cards
+  const cutoffDay = new Date(cutoffMs).toISOString().slice(0, 10)
   return cards.filter((c) => {
     if (!c.date || !/^\d{4}-\d{2}-\d{2}/.test(c.date)) return true
     return c.date.slice(0, 10) >= cutoffDay
@@ -525,7 +552,11 @@ export function listingDates(html: string): { dates: Map<string, string>; total:
     if (typeof result.totalCount === "number") total = result.totalCount
     for (const p of result.postings as { url?: unknown; posted?: unknown }[]) {
       if (typeof p?.url !== "string" || typeof p.posted !== "number") continue
-      dates.set(p.url, new Date(p.posted).toISOString().slice(0, 10))
+      // An out-of-range timestamp is malformed state: skip it rather than let
+      // toISOString throw and abort the whole search.
+      const posted = new Date(p.posted)
+      if (!Number.isFinite(posted.getTime())) continue
+      dates.set(p.url, posted.toISOString().slice(0, 10))
     }
   }
   return { dates, total }

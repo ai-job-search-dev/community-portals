@@ -51,7 +51,7 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
   const blocks = [
     job.title,
     `${job.company ?? "-"} | ${job.location ?? "-"}${job.street ? `, ${job.street}` : ""}`,
-    `posted ${job.date ?? "-"} | ${job.employmentType ?? "-"} | ${
+    `posted ${job.date ?? "-"} | deadline ${job.deadline ?? "-"} | ${job.employmentType ?? "-"} | ${
       job.salaryBands.length ? job.salaryBands.map(formatSalary).join("  ·  ") : formatSalary(job.salary)
     }`,
     job.tags.length ? `tags: ${job.tags.join(", ")}` : "",

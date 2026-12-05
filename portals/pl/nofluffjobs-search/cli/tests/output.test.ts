@@ -129,7 +129,7 @@ describe("search output", () => {
   test("filters go into the criteria parameter, newest first", async () => {
     const urls = mockSite(() => listPage([]))
     capture("stdout")
-    capture("stderr") // an empty page has no card marker, so the search reports PARSE_FAILED; only the URL matters here
+    capture("stderr") // only the requested URL matters here
     await runSearch({ ...base, query: "php symfony", location: "Kraków", category: "backend", seniority: "senior" })
     expect(urls).toHaveLength(1)
     const u = new URL(urls[0]!)
@@ -140,7 +140,7 @@ describe("search output", () => {
     expect(u.searchParams.has("page")).toBe(false)
   })
 
-  test("--page N requests that page; --all requests the 10-page view in one request", async () => {
+  test("--page N requests that page; --all requests the 100-offer view in one request", async () => {
     const urls = mockSite(() => listPage([]))
     capture("stdout")
     capture("stderr") // as above: only the requested URLs matter here
@@ -203,11 +203,56 @@ describe("search output", () => {
     expect(urls.filter((u) => u.includes("/job/"))).toHaveLength(MAX_ENRICHED)
   })
 
-  test("a failed date lookup keeps the offer with a null date", async () => {
+  test("a failed date lookup keeps the offer with a null date and says so", async () => {
     mockSite((u) => (u.pathname.startsWith("/job/") ? [403, "blocked"] : listPage([{ slug: "a-1" }])))
     const out = capture("stdout")
+    const err = capture("stderr")
     expect(await runSearch({ ...base, dates: true })).toBe(0)
     expect(JSON.parse(out()).results[0].date).toBeNull()
+    expect(JSON.parse(err().trim()).code).toBe("DATES_INCOMPLETE")
+  })
+
+  test(`--jobage warns DATES_INCOMPLETE when results past the ${MAX_ENRICHED}-lookup cap stay undated`, async () => {
+    const items = Array.from({ length: MAX_ENRICHED + 3 }, (_, i) => ({ slug: `s-${i}` }))
+    mockSite((u) => (u.pathname.startsWith("/job/") ? detailPage({ datePosted: day(1) }) : listPage(items)))
+    const out = capture("stdout")
+    const err = capture("stderr")
+    expect(await runSearch({ ...base, jobage: 7 })).toBe(0)
+    expect(JSON.parse(out()).results).toHaveLength(MAX_ENRICHED + 3)
+    const warning = JSON.parse(err().trim())
+    expect(warning.code).toBe("DATES_INCOMPLETE")
+    expect(warning.warning).toContain("3 result(s)")
+  })
+
+  test("no warning when every result is dated", async () => {
+    mockSite(() => listPage([{ slug: "a-1", posted: day(1) }]))
+    capture("stdout")
+    const err = capture("stderr")
+    await runSearch({ ...base, jobage: 7 })
+    expect(err()).toBe("")
+  })
+
+  test("a query with no matches returns no results, not the portal's recommended offers", async () => {
+    // Live, 2026-12-05: keyword=zzqxwvplk rendered 8 recommended cards outside any
+    // search list, with totalCount 0 in the page state.
+    mockSite(() =>
+      `<html>${card("rec-1", "Recommended")}${card("rec-2", "Also recommended")}
+      <script id="serverApp-state" type="application/json">${JSON.stringify({ s: { totalCount: 0, postings: [] } })}</script></html>`,
+    )
+    const out = capture("stdout")
+    expect(await runSearch(base)).toBe(0)
+    expect(JSON.parse(out())).toMatchObject({ meta: { count: 0, total: 0 }, results: [] })
+  })
+
+  test("cards present but unparseable while the state reports matches exits 1 with PARSE_FAILED", async () => {
+    // nfj-postings-item is still there, but the offer link changed shape.
+    mockSite(() =>
+      `<html><a nfj-postings-item="" href="/oferta/a-1"><h3>Role</h3></a>
+      <script id="serverApp-state" type="application/json">${JSON.stringify({ s: { totalCount: 40, postings: [] } })}</script></html>`,
+    )
+    const err = capture("stderr")
+    expect(await runSearch(base)).toBe(1)
+    expect(JSON.parse(err()).code).toBe("PARSE_FAILED")
   })
 
   test("only contacts nofluffjobs.com", async () => {
@@ -232,7 +277,7 @@ describe("search output", () => {
   })
 })
 
-function detailPage(over: { datePosted?: string; title?: string } = {}): string {
+function detailPage(over: { datePosted?: string; title?: string; header?: string } = {}): string {
   const posting = {
     "@type": "JobPosting",
     title: over.title ?? "Senior PHP Developer",
@@ -242,6 +287,7 @@ function detailPage(over: { datePosted?: string; title?: string } = {}): string 
     jobLocation: { address: { addressLocality: "Warszawa", streetAddress: "Prosta 1" } },
   }
   return `<html><script type="application/ld+json">${JSON.stringify(posting)}</script>
+    <div id="posting-header">${over.header ?? ""}</div>
     <section id="posting-requirements"><p>PHP 8 &amp; Symfony</p></section>
     <section id="posting-tasks"><ul><li>Build APIs</li></ul></section>
     <section id="posting-description"><p>Opis stanowiska</p></section></html>`
@@ -273,6 +319,13 @@ describe("detail output", () => {
     expect(out()).toContain("Senior PHP Developer")
     expect(out()).toContain("posted 2026-10-20")
     expect(out()).toContain("Opis stanowiska")
+  })
+
+  test("plain prints the application deadline", async () => {
+    mockSite(() => detailPage({ header: "Offer valid until: 06.01.2027 (32 days left)" }))
+    const out = capture("stdout")
+    expect(await runDetail({ id: slug, format: "plain" })).toBe(0)
+    expect(out()).toContain("deadline 2027-01-06")
     expect(out()).toContain(`https://nofluffjobs.com/job/${slug}`)
   })
 
