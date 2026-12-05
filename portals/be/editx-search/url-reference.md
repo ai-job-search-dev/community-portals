@@ -87,8 +87,10 @@ bundle). Section 1.1: "by clicking “Join Now”, “Sign Up” or similar,
 registering, accessing or using our services ... you are agreeing to enter
 into a legally binding contract with Editx." Section 3.3 "Agree with the code
 of conduct" lists, among things users agree not to do: "Use scraping or similar
-techniques, to collect content" and "Reverse engineer". The skill therefore
-ships with a personal-use-only warning (see `SKILL.md`).
+techniques, to collect content" and "Reverse engineer". The terms carry no
+"last changed" date; this text was re-checked on 2026-12-05. The skill
+therefore ships `enabled: false`, with the clause quoted and a personal-use
+warning under "Before you enable it" in `SKILL.md`.
 
 ## Bot protection
 

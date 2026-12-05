@@ -12,7 +12,7 @@ description: >
   French: offres d'emploi IT Belgique, emploi développeur Bruxelles, job
   informatique Liège.
 context: fork
-enabled: true  # set to false to keep this portal installed but have /scrape skip it
+enabled: false  # Editx's terms forbid scraping - ships opt-in; read "Before you enable it" below before setting true
 allowed-tools: Bash(bun run .agents/skills/editx-search/cli/src/cli.ts *)
 ---
 
@@ -24,17 +24,30 @@ Belgian tech job board and community (roughly 850 open postings in November
 authentication, no API key, and **zero runtime dependencies**: it runs with
 just `bun`.
 
-## ⚠️ Personal use only
+## ⚠️ Before you enable it
 
-Editx's [Terms of Use](https://editx.eu/en/terms-of-use), section 3.3 "Agree
-with the code of conduct", list "Use scraping or similar techniques, to collect
-content" among the things users agree not to do. This skill reads the same JSON
-API the Editx website's own job search calls, with an honest User-Agent that
-names the tool, but that is still automated access. **Keep volume low (a few
-searches per session, no scheduled or bulk runs), don't use it commercially or
-to collect or republish Editx data, and run it on your own responsibility.**
-The terms text is embedded in the site's JavaScript and can change without
-notice; re-read it before relying on this skill.
+This portal ships with `enabled: false`. Editx's
+[Terms of Use](https://editx.eu/en/terms-of-use) carry no "last changed" date;
+quoted 05.12.2026. Section 3.3 "Agree with the code of conduct" says:
+
+> When you register, you agree that you will not :
+> […]
+> - Use scraping or similar techniques, to collect content
+
+Section 1.1 applies the terms to anyone "registering, accessing or using our
+services", not only to account holders.
+
+The CLI reads the same JSON API the Editx website's own job search calls, with
+an honest User-Agent that names the tool, but that is still automated access
+and falls under that clause. If you set `enabled: true`:
+
+- **Personal use only**: your own job search, a handful of searches per session.
+- **Keep volume low**: no scheduled or bulk runs, no commercial use, and don't
+  collect or republish Editx data.
+- **Your responsibility**: the terms text is embedded in the site's JavaScript.
+  Section 1.2 promises notice of material changes through Editx's services,
+  which a CLI user without an Editx account won't see; re-read the terms before
+  relying on this skill.
 
 The output never includes the named recruiter Editx attaches to each posting
 (name, photo, LinkedIn profile); the CLI drops that object.
