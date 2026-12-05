@@ -12,6 +12,18 @@ export function baseUrl(): string {
   return (raw || DEFAULT_BASE_URL).replace(/\/+$/, "")
 }
 
+/**
+ * Origin of the web pages, where a posting lives at `<web>/jobs/<slug>`. On the
+ * hosted service the API and the pages share one origin, so this defaults to the
+ * API base URL. A self-hosted backend serves them apart (docker-compose puts the
+ * API on :8080 and the web frontend on :8090), so FREEHIRE_WEB_URL names the
+ * frontend there; without it a self-hosted run falls back to the API origin.
+ */
+export function webUrl(): string {
+  const raw = (process.env.FREEHIRE_WEB_URL ?? "").trim()
+  return (raw || baseUrl()).replace(/\/+$/, "")
+}
+
 export function writeError(error: string, code: string): void {
   process.stderr.write(JSON.stringify({ error, code }) + "\n")
 }
@@ -202,6 +214,21 @@ export function contractDate(value: string | null | undefined): string | null {
   return m ? m[1] : null
 }
 
+/**
+ * The posting URL for a result. freehire now serves an empty `url` for most
+ * postings (438 of 443 search hits on 2026-12-01) and puts a tracking redirect
+ * in `apply_url` instead, under /api/v1/go/, which its robots.txt disallows.
+ * A result with no URL cannot be stored or deduplicated by /scrape, so fall
+ * back to freehire's own page for the posting, which `detail` already accepts.
+ * The page is on the web origin (`webUrl`), not the API's: the two differ on a
+ * self-hosted instance.
+ */
+export function postingUrl(j: Pick<FreehireJob, "url" | "public_slug">): string {
+  const url = (j.url ?? "").trim()
+  if (url) return url
+  return j.public_slug ? `${webUrl()}/jobs/${j.public_slug}` : ""
+}
+
 export function toResult(j: FreehireJob): JobResult {
   return {
     id: j.public_slug,
@@ -210,7 +237,7 @@ export function toResult(j: FreehireJob): JobResult {
     company_slug: j.company_slug || null,
     location: j.location || null,
     date: contractDate(j.posted_at),
-    url: j.url,
+    url: postingUrl(j),
     work_mode: j.work_mode || null,
     regions: j.regions,
     countries: j.countries,
@@ -366,15 +393,19 @@ export function cleanHtml(html: string | null | undefined): string | null {
 
 const FREEHIRE_HOST = /(^|\.)freehire\.me$/i
 
-/** True for freehire.me, any of its subdomains, or the configured self-hosted base URL's host. */
+/** True for freehire.me, any of its subdomains, or a configured self-hosted host (API or web origin). */
 function isFreehireHost(host: string): boolean {
   if (FREEHIRE_HOST.test(host)) return true
-  try {
-    const self = new URL(baseUrl()).hostname.toLowerCase()
-    return host === self || host.endsWith(`.${self}`)
-  } catch {
-    return false
+  // The web origin counts too: it is the host of the posting URLs this CLI emits.
+  for (const origin of [baseUrl(), webUrl()]) {
+    try {
+      const self = new URL(origin).hostname.toLowerCase()
+      if (host === self || host.endsWith(`.${self}`)) return true
+    } catch {
+      // An unparseable override matches nothing.
+    }
   }
+  return false
 }
 
 /**
@@ -386,8 +417,8 @@ function isFreehireHost(host: string): boolean {
  * path segment and `detail` asked the API for a slug that never existed,
  * reporting "job not found" for a URL that was never a freehire posting. URLs
  * are parsed for real, so look-alike hosts (freehire.me.evil.io) and userinfo
- * tricks (freehire.me@evil.io) fall on the reject side; FREEHIRE_API_URL's host
- * is accepted for a self-hosted instance.
+ * tricks (freehire.me@evil.io) fall on the reject side; the hosts of
+ * FREEHIRE_API_URL and FREEHIRE_WEB_URL are accepted for a self-hosted instance.
  */
 export function normalizeSlug(input: string): string | null {
   const trimmed = input.trim()
