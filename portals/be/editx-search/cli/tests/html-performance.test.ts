@@ -4,12 +4,13 @@ import { cleanHtml, visibleHtml } from "../src/helpers"
 // Posting HTML is third-party input, so the tag regexes must stay linear on
 // adversarial markup. Each case here used to take seconds: a run of `x= `
 // attributes backtracked exponentially, and a long unclosed tail made every
-// `<` rescan the rest of the input. The budget is generous so a slow CI runner
-// does not flake; the fixed code takes a few milliseconds. Each case also pins
-// cleanHtml's output, so a change that keeps the speed but changes what is
-// kept still fails.
+// `<` rescan the rest of the input. The fixed code is linear but not free: the
+// largest cases take about 250 ms locally and over 500 ms on a CI runner, so
+// the budget leaves room for a slow runner while still failing the old
+// seconds-long behaviour. Each case also pins cleanHtml's output, so a change
+// that keeps the speed but changes what is kept still fails.
 
-const BUDGET_MS = 500
+const BUDGET_MS = 1500
 
 function timed(fn: () => unknown): number {
   const start = performance.now()
