@@ -3,7 +3,7 @@
 Everything this skill depends on about No Fluff Jobs' public pages. If the CLI
 starts returning empty or garbled results, this is the file to re-verify first.
 
-Verified live: **2026-08-31**.
+Verified live: **2026-12-05** (individual notes carry their own dates).
 
 ## Access rules (robots.txt)
 
@@ -13,7 +13,7 @@ Verified live: **2026-08-31**.
 | `/pl?criteria=…` | no `Disallow` | **used** (search) |
 | `/job/<slug>` | no `Disallow` | **used** (detail) |
 | `/api/` | `Disallow` | never called |
-| `/posting/`, `/pl/posting/`, `/hu|ua|cz|sk|nl/posting/` | `Disallow` | never called |
+| `/posting/`, `/pl/posting/`, `/{hu,ua,ua-ru,cz,sk,nl}/posting/` | `Disallow` | never called |
 | `*/job/job/*`, `/pdf/`, `/not-found*`, `/signal` | `Disallow` | never called |
 
 The site is Angular with **server-side rendering**, so the public pages return the
@@ -47,10 +47,16 @@ by latest activity - the later of a posting's `posted` and `renewed` timestamps 
 so employer-renewed ("bumped") old offers sort alongside genuinely new ones. The CLI
 hard-codes it; there is no flag to turn it off.
 
-**Pagination is cumulative.** `?page=N` returns pages 1..N in a single response:
-20 unique offers at page 1, 40 at page 2, 60 at page 3. Promoted cards repeat, so
-raw card counts exceed unique slugs — de-duplication by slug is required, not
-cosmetic.
+**Pagination is cumulative, and stops at 100.** `?page=N` returns pages 1..N in a
+single response: 20 unique offers at page 1, 40 at page 2, 60 at page 3, 80 at
+page 4, 100 at page 5 — and still 100 at page 6, 10 or 20 (verified 2026-12-05 on
+`keyword=java`, `totalCount` 2586, `totalPages` 25). Nothing past a query's first
+100 matches is reachable through these pages. Promoted cards repeat, so raw card
+counts exceed unique slugs — de-duplication by slug is required, not cosmetic.
+
+**No filters at all** (`/pl?sort=newest`) serves the homepage list instead
+(`listname="homepage"`, 28 offers on 2026-12-05) and ignores `page`; its state
+still reports the full count (20290), so `--all` reports truncation.
 
 `?page=0` and negative values are rejected by the CLI before any request.
 
@@ -62,7 +68,7 @@ page's `datePosted`) and, when bumped, `renewed`. `listingDates()` reads `posted
 `totalCount` from that top-level result only - never from its nested
 `additionalSearch` filler. `--jobage` filters on those dates client-side; only results
 the state leaves undated fall back to a detail-page request (at most 30). Verified
-2026-11-04. `--all` requests `?page=10` (offers 1..200) once, and compares the count
+2026-11-04. `--all` requests `?page=5` (offers 1..100) once, and compares the count
 read against `totalCount` to report truncation.
 
 ## Response structure (search)
@@ -74,6 +80,11 @@ in no date order (verified 2026-11-04: `php` + `remote` had 18 matches and 22
 filler cards on `?page=2`). The real lists carry `listname="search"`.
 `mainListing()` cuts the page at the `search_extended` list before card parsing;
 if the portal renames that attribute, filler will leak back into results.
+
+**No matches at all** looks different: no `search` list, a single
+`nfj-postings-item` block of recommended offers, and `totalCount: 0` in the state
+(verified 2026-12-05 with `keyword=zzqxwvplk`: 8 recommended cards). The CLI
+returns no results when `totalCount` is 0.
 
 Cards are Angular components anchored by **`data-cy` test attributes** and
 semantic tag names — deliberately parsed instead of the Tailwind/`_ngcontent`
@@ -91,8 +102,8 @@ Parsing pipeline (`helpers.ts`):
 | `id` | `href="/job/([^"]+)"` | The canonical slug. The `id="nfjPostingListItem-…"` variant differs in case and city suffix — do not use it |
 | `title` | `data-cy="title position on the job offer listing"` | Text follows the tag directly; a trailing `<span>NEW</span>` badge is excluded |
 | `company` | `<h4 class="company-name …">` | ⚠️ Contains a leading `<inline-icon>` SVG, so the whole element's inner HTML must be stripped (`innerText`), not the characters after the tag |
-| `location` | `<nfj-posting-item-city data-cy="location on the job offer listing">` | Same `<inline-icon>` caveat. A trailing `+N` means N further cities → `extraLocations` |
-| `salary` | `<nfj-posting-item-salary>` … `</nfj-posting-item-salary>` | See "Salary formats" |
+| `location` | `<nfj-posting-item-city data-cy="location on the job offer listing">`, now a plain `<span data-cy="location on the job offer listing">` | Same `<inline-icon>` caveat, so both are read with `innerText`. A trailing `+N` means N further cities → `extraLocations`. Remote cards read `Zdalnie` |
+| `salary` | `<nfj-posting-item-salary>` … `</nfj-posting-item-salary>`, now `<span data-cy="salary ranges on the job offer listing">` | See "Salary formats". Cards without a disclosed rate read "Zarobki po ostatniej rozmowie" or "Sprawdź zarobki" → `null` |
 | `tags` | every `data-cy="category name on the job offer listing"` | Category plus tech stack |
 | `date` | — | **Not present on cards** |
 
@@ -107,11 +118,13 @@ All observed live and covered by tests:
 | `18 000 PLN / mth` | `unit: month` |
 | `80 – 130 PLN + VAT (B2B) per hour` (detail page) | adds `type: "b2b"`; note `per hour`, not `/ h` |
 | `1.5M – 2.5M HUF / month` | `{from: 1500000, to: 2500000}` |
+| `28.87+ PLN / godz.` | `{from: 28.87, to: null, unit: hour}` — grosze, not 2887 |
+| `Zarobki po ostatniej rozmowie`, `Sprawdź zarobki`, `Zarobki na pierwszej rozmowie` | `null` — no amount (28 of 100 `java` results on 2026-12-05) |
 
 ⚠️ The abbreviation case is the dangerous one: reading `1.5M` as `1` understates a
 salary by six orders of magnitude. `parseAmount` treats a dot or comma next to a
-`K`/`M` suffix as a decimal point and otherwise as a thousands separator
-(`18.000` → 18000).
+`K`/`M` suffix, or followed by one or two final digits (`28.87`), as a decimal
+point, and otherwise as a thousands separator (`18.000` → 18000).
 
 Thousands separators are non-breaking spaces (`&nbsp;`, U+00A0) and the range dash
 is an en dash (U+2013, sometimes `&ndash;`) — both are decoded before parsing.
@@ -140,6 +153,13 @@ Three sources on the page:
 `posting-requirements` is where language requirements live, as explicit list
 entries: `Must have / - PHP / - Symfony / - Polish (Fluent) / - English (C1)`.
 
+**Location.** JSON-LD's `jobLocation.address.addressLocality` when present. A
+remote posting has no `jobLocation`; its JSON-LD says `"jobLocationType":
+"TELECOMMUTE"` and the header carries `data-cy="location_remote"` (text
+`Remote`), which the CLI reports. Otherwise the header's `data-cy="location_pin"`
+reads `City` or `City, Street`. Verified 2026-12-05; the card-style
+`<nfj-posting-item-city>` no longer appears on detail pages.
+
 The deadline is prose in the header: `Offer valid until: 06.09.2026 (7 days left)`
 (Polish: `Oferta ważna do:`), parsed to an ISO date by `parseDeadline`.
 
@@ -161,4 +181,5 @@ inside that slice.
 | Salaries wildly too small | `parseAmount` regressed on the `K`/`M` abbreviation |
 | A posting's salary matches a different company's | `mainRegion` boundary broke; `<nfj-posting-similar>` renamed |
 | `requirements` text contains `id=` or `_ngcontent` | `sectionText` boundary broke — the section ids moved onto different elements |
-| `date` null everywhere | Expected without `--dates`/`--jobage`; with them, check `datePosted` in the detail JSON-LD |
+| `date` null everywhere | The embedded search state (`serverApp-state`) is missing, invalid, or has no `posted` dates; with `--dates`/`--jobage`, check `datePosted` in the detail JSON-LD the fallback reads |
+| `detail` `location` null on a remote posting | `data-cy="location_remote"` renamed, and JSON-LD no longer says `TELECOMMUTE` |

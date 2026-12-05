@@ -1,7 +1,7 @@
 # nofluffjobs-cli
 
 Zero-dependency `bun` CLI for searching **nofluffjobs.com**, the Polish IT job
-board with mandatory salary disclosure. Reads the portal's public,
+board where most listings state a salary range. Reads the portal's public,
 robots-permitted server-rendered pages — no API key, no login, nothing to install
 beyond dev types.
 
@@ -46,7 +46,7 @@ Full flag reference: `../SKILL.md`. Endpoints and parsing anchors:
 ## Test
 
 ```bash
-bun run test        # 97 tests, all offline
+bun run test        # 111 tests, all offline
 bun run typecheck
 ```
 
