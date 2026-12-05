@@ -88,6 +88,12 @@ describe("filterCards", () => {
       "lovingly-sourced-3d-generalist",
     ])
   })
+  test("--jobage drops postings without a date, since their age is unknown", () => {
+    const undated = items.map((c, i) => (i === 0 ? { ...c, date: null } : c))
+    expect(filterCards(undated, { jobage: 3, page: 1, format: "json" }, NOW).map((c) => c.id)).toEqual([
+      "lovingly-sourced-3d-generalist",
+    ])
+  })
 })
 
 describe("matchesQuery", () => {

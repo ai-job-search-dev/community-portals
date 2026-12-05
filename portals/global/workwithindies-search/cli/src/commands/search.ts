@@ -38,7 +38,7 @@ export function filterCards(cards: JobCard[], opts: SearchOpts, now: Date = new 
   if (opts.jobage !== undefined) {
     out = out.filter((c) => {
       const age = ageInDays(c.date, now)
-      return age === null || age <= opts.jobage!
+      return age !== null && age <= opts.jobage!
     })
   }
   return out
