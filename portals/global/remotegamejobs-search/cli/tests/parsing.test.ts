@@ -69,10 +69,11 @@ describe("feed dates and client-side filters", () => {
     ])
   })
 
-  test("--jobage drops dated postings that are too old and keeps undated ones", () => {
-    const ids = finish(cards, dates, { jobage: 14, format: "json" }, NOW).map((c) => c.id)
-    expect(ids).not.toContain("skymap-games-multiplayer-engineer-unity-remote-job")
-    expect(ids).toContain("hugecalf-studios-systems-designer-remote-job")
+  test("--jobage drops postings that are too old and undated ones", () => {
+    // Fixture: the multiplayer posting is 33 days old; the other two are older than the feed.
+    const ids = (jobage: number) => finish(cards, dates, { jobage, format: "json" }, NOW).map((c) => c.id)
+    expect(ids(14)).toEqual([])
+    expect(ids(40)).toEqual(["skymap-games-multiplayer-engineer-unity-remote-job"])
   })
 })
 

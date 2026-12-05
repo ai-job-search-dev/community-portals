@@ -47,11 +47,11 @@ export function finish(cards: JobCard[], dates: Map<string, string>, opts: Searc
     out = out.filter((c) => (c.location || "").toLowerCase().includes(want))
   }
   if (opts.jobage !== undefined) {
-    // Postings older than the feed carry no date. They are still listed on the
-    // board (it removes closed postings), so they are kept rather than guessed at.
+    // Postings older than the feed carry no date. Their age is unknown, so they
+    // cannot be shown to be within the window and are dropped.
     out = out.filter((c) => {
       const age = ageInDays(c.date, now)
-      return age === null || age <= opts.jobage!
+      return age !== null && age <= opts.jobage!
     })
   }
   return out
