@@ -46,7 +46,7 @@ Key flags:
 - `--query <text>` / `-q <text>` - keywords, matched against the whole posting. Recommended.
 - `--category <slug>` / `-c <slug>` - one category: `programming`, `design`, `art-and-animation`, `production`, `quality-assurance`, `community-management`, `sales-marketing`, `music-sound-design`, `writing`, `voice-acting`, `business-analysis`. With `--query`, the two lists are intersected.
 - `--location <text>` / `-l <text>` - substring of the remote scope: `worldwide`, `europe`, `canada`, `utc`.
-- `--jobage <days>` - posted within N days. Dates come from the board's RSS feed (cards carry none); postings older than the feed are undated and dropped, since their age is unknown, as are postings the feed dates in the future, so `--jobage` only returns postings the feed dates within the window.
+- `--jobage <days>` - posted within N days. Dates come from the board's RSS feed (cards carry none); postings older than the feed are undated and dropped, since their age is unknown, as are postings with future feed dates, so `--jobage` only returns postings whose feed dates fall within the window.
 - `--limit <n>` / `-n <n>` - cap total results emitted.
 - `--format json|table|plain` - default `json`.
 
