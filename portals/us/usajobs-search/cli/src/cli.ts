@@ -61,7 +61,7 @@ EXAMPLES
   bun run src/cli.ts detail USGS-DEF-CA-26-00001 --format plain
   bun run src/cli.ts detail https://www.usajobs.gov/job/789456123/ --format plain
 
-Requires USAJOBS_API_KEY and USAJOBS_EMAIL env vars. Register free at developer.usajobs.gov.
+Requires USAJOBS_API_KEY and USAJOBS_EMAIL env vars. Request a key at developer.usajobs.gov/apirequest/.
 `
 
 const KNOWN_FLAGS: Record<string, Set<string>> = {

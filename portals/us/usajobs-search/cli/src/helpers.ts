@@ -5,7 +5,7 @@ export function writeError(error: string, code: string): void {
 }
 
 export interface Credentials {
-  /** The API key USAJOBS emails you after registration; sent as Authorization-Key. */
+  /** The API key USAJOBS issued for your registration; sent as Authorization-Key. */
   key: string
   /** The email you registered with; sent as User-Agent. */
   email: string
@@ -21,7 +21,7 @@ export function credentials(): Credentials {
   const missing = [!key && "USAJOBS_API_KEY", !email && "USAJOBS_EMAIL"].filter(Boolean)
   if (missing.length > 0) {
     throw new Error(
-      `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set. Request a free API key at developer.usajobs.gov/apirequest/, then export USAJOBS_API_KEY=<key from the USAJOBS email> and USAJOBS_EMAIL=<the email you registered with>.`,
+      `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set. Request an API key at developer.usajobs.gov/apirequest/, then export USAJOBS_API_KEY=<the key USAJOBS issued you> and USAJOBS_EMAIL=<the email you registered with>.`,
     )
   }
   return { key, email }
