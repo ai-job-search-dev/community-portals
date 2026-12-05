@@ -69,8 +69,8 @@ export interface JobDetail extends JobCard {
    * "closed": the top card renders LinkedIn's closed banner.
    * "open": the top card renders an Apply button.
    * "likely-closed": a job top card rendered, but with neither banner nor
-   *   Apply button. LinkedIn stopped showing the closed banner to guests;
-   *   a missing Apply button is the remaining guest-visible signal.
+   *   Apply button. LinkedIn does not always show the closed banner to
+   *   guests; then a missing Apply button is the remaining signal.
    * "unknown": no job top card at all (consent wall, markup drift).
    */
   applyState: ApplyState
@@ -366,8 +366,8 @@ export function parseJobDetail(html: string, id: string): JobDetail {
   // boundary off and turn the whole page (description included) into topcard.
   const descStart = html.search(/class="[^"]*\b(?:show-more-less-html__markup|description__text)\b/i)
   const topcard = descStart === -1 ? html : html.slice(0, descStart)
-  // Guest pages verified 2026-11-18: a closed posting no longer renders the
-  // banner, only drops the Apply button. An open posting carries one of:
+  // Guest pages verified 2026-11-18: a closed posting does not always render
+  // the banner, but it always drops the Apply button. An open posting carries one of:
   //   onsite (Easy Apply): <button class="apply-button ..." data-tracking-control-name="public_jobs_apply-link-onsite">
   //   offsite (employer ATS): <button class="sign-up-modal__outlet ..." data-modal="job-details-topcard-apply-modal">
   //     plus "public_jobs_apply-link-offsite_..." tracking names in the sign-in modal.
