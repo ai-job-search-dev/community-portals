@@ -148,6 +148,29 @@ describe("parseDetail on the captured posting page", () => {
   })
 })
 
+describe("parseDetail on a posting the board flags as no longer available", () => {
+  const job = parseDetail(fixture("detail-expired.html"), "Gameplay-Programmer-Senior-Unity-at-Old-Skull-Games-2652", NOW)
+
+  test("the flash notice marks the posting closed", () => {
+    expect(job.isActive).toBe(false)
+  })
+
+  test("jobId falls back to the page's data-job-id when there is no JSON-LD", () => {
+    expect(job.jobId).toBe("1431041")
+  })
+
+  test("the rest of the page still parses", () => {
+    expect(job.title).toBe("Gameplay Programmer Senior Unity")
+    expect(job.company).toBe("Old Skull Games")
+    expect(job.deadline).toBeNull()
+  })
+
+  test("an unrelated flash message does not close the posting", () => {
+    const html = fixture("detail-expired.html").replace("This job might no longer be available.", "Job saved.")
+    expect(parseDetail(html, "x", NOW).isActive).toBe(true)
+  })
+})
+
 describe("safeLink", () => {
   const base = "https://gamejobs.co/Some-Job-at-X-1"
   test("resolves relative links and keeps http(s) only", () => {

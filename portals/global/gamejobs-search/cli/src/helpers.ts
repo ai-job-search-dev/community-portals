@@ -454,9 +454,12 @@ export function parseDetail(html: string, slug: string, now: Date = new Date()):
   const posted = ld?.datePosted?.slice(0, 10) ?? null
   const deadline = ld?.validThrough && /^\d{4}-\d\d-\d\d/.test(ld.validThrough) ? ld.validThrough.slice(0, 10) : null
   const employment = Array.isArray(ld?.employmentType) ? ld?.employmentType.join(", ") : ld?.employmentType
+  // The board keeps serving a closed posting, without JSON-LD, under this notice.
+  const flaggedClosed = /<p class="flash">[^<]*no longer be available/i.test(html)
+  const pageJobId = html.match(/data-job-id="(\d+)"/)?.[1] ?? null
   return {
     id: slug,
-    jobId: ld?.identifier?.value != null ? String(ld.identifier.value) : null,
+    jobId: ld?.identifier?.value != null ? String(ld.identifier.value) : pageJobId,
     title: (h1 ? clean(h1) : "") || (ld?.title ? clean(ld.title) : "(untitled)"),
     company: (company ? clean(company) : "") || (ld?.hiringOrganization?.name ? clean(ld.hiringOrganization.name) : null),
     location: locations.length ? locations.join(" · ") : ldLocation(ld?.jobLocation),
@@ -467,7 +470,7 @@ export function parseDetail(html: string, slug: string, now: Date = new Date()):
     employmentType: employment ? clean(employment) : null,
     deadline,
     applyUrl: safeLink(apply, postingUrl(slug)),
-    // A page that rendered is listed; a validThrough in the past means it has closed.
-    isActive: (ageInDays(deadline, now) ?? 0) <= 0,
+    // Closed when the board flags it or its validThrough has passed.
+    isActive: !flaggedClosed && (ageInDays(deadline, now) ?? 0) <= 0,
   }
 }

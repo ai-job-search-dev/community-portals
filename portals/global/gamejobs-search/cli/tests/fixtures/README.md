@@ -12,3 +12,10 @@ User-Agent, used by the network-free tests:
 
 Navigation, styles and scripts were removed; the markup of the parts the parser reads is
 unchanged. Re-capture both files if the board changes its markup.
+
+- `detail-expired.html` - constructed, not captured: `detail-old-skull.html` with the
+  JSON-LD block removed and `<p class="flash">This job might no longer be available.</p>`
+  added before the `<article>`. That is how a closed posting was reported to render
+  (PR #41 review, 2026-12-06, e.g. `Marketing-BI-Developer-at-SciPlay-3463`); no closed
+  posting could be found live to capture on 2026-12-06. Replace it with a real capture
+  when one turns up.
