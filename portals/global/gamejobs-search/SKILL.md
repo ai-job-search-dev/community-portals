@@ -39,7 +39,7 @@ and remote roles are listed with the location `Remote`.
 bun run .agents/skills/gamejobs-search/cli/src/cli.ts search -q "<keywords>" [flags]
 ```
 
-Query syntax: double quotes inside the argument make an exact phrase, word order included; single quotes are ignored; `OR` between terms returns their union; a leading minus excludes a term (`unity -mobile`).
+Query syntax: double quotes inside the argument make an exact phrase, word order included; single quotes are not a phrase operator, they are kept as literal characters and change the results (`'backend engineer'` matched 321 postings and `backend engineer` 436, checked 2026-12-06), so leave them out; `OR` between terms returns their union; a leading minus excludes a term (`unity -mobile`).
 
 Key flags:
 - `--query <text>` / `-q <text>` - keywords (title, skill, company). Recommended.
@@ -101,5 +101,5 @@ with exit code `1`.
 - Data comes from the board's public, server-rendered pages: `/search` and `/<slug>`. `robots.txt` allows both for general user agents (it blocks only a list of AI-training and SEO crawlers, and `/jobs/*/save`). The board's own FAQ documents its search-result feeds. Keep volume low: one search per term, details only for promising hits.
 - `date` is derived from the card's relative age ("7 days ago"); `dateText` keeps the original. `detail` returns the exact `datePosted` from the posting's structured data.
 - A card can list several places (e.g. `Remote · Turkey, TX`); they are joined with ` · `.
-- A removed posting returns 404, which `detail` reports as `NOT_FOUND`. A future `deadline` is the board's `validThrough`, often months out, so treat it as an upper bound, not an application deadline.
+- A removed posting returns 404, which `detail` reports as `NOT_FOUND`. A closed posting can also stay up under the notice "This job might no longer be available." with no structured data: `detail` then reports `isActive: false`, takes `jobId` from the page, and leaves `employmentType`, `deadline` and the exact posting date `null`. A future `deadline` is the board's `validThrough`, often months out, so treat it as an upper bound, not an application deadline.
 - The CLI retries 429/5xx with exponential backoff and jitter.
