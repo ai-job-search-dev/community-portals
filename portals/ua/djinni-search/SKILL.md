@@ -26,20 +26,24 @@ dependencies**: it runs with just `bun`.
 
 ## Terms and robots.txt
 
-Djinni has two terms pages, neither with a last-changed date (both read 2026-12-07). The
-employers' terms, [Умови користування](https://djinni.co/pricing) (the page the site
-footer links as its terms), list under "Блокування акаунту" among the reasons Djinni may
-block an employer's account:
+Signing up to Djinni means agreeing to its "умови використання" (terms of use) and
+"тарифи" (pricing). Neither page gives a last-changed date; both were read 2026-12-07.
 
-> отримання контактів та персональних даних кандидатів шляхом парсингу, фішингу або
-> публікації фейкових вакансій
+- The terms of use, [Умови використання Джина](https://djinni.co/terms-of-use), cover
+  profiles, communication rules and account blocking, and say nothing about automated
+  access, parsing or downloading content.
+- The pricing page, [djinni.co/pricing](https://djinni.co/pricing) (the site footer labels
+  it "Умови користування"), lists under "Блокування акаунту" among the reasons Djinni may
+  block an employer's account:
 
-("obtaining candidates' contacts and personal data by parsing, phishing or publishing fake
-vacancies"). The candidates' terms, [Умови використання Джина](https://djinni.co/terms-of-use),
-cover profiles, communication and account blocking, and say nothing about automated access
-or downloading content. So the only clause on automated access covers employers collecting
-candidate data. This skill reads only public vacancy pages and never candidate data, so it
-ships enabled. `robots.txt` allows the `/jobs/` pages it reads; the paths it disallows
+  > отримання контактів та персональних даних кандидатів шляхом парсингу, фішингу або
+  > публікації фейкових вакансій
+
+  ("obtaining candidates' contacts and personal data by parsing, phishing or publishing
+  fake vacancies").
+
+So the only clause on automated access covers employers collecting candidate data. This
+skill reads only public vacancy pages and never candidate data, so it ships enabled. `robots.txt` allows the `/jobs/` pages it reads; the paths it disallows
 (`/jobs2`, `/q`, `/developers`, `/free-jobs`, `/set_lang`) are never requested.
 
 ## Be polite
