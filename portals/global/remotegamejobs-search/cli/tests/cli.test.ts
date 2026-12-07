@@ -123,6 +123,17 @@ describe("detail through the real CLI with saved responses", () => {
   })
 })
 
+describe("fixture helper", () => {
+  test.each(["https://example.com/", "//example.com/", "http://127.0.0.1:1/"])(
+    "refuses a redirect route that would leave the local server: %s",
+    async (target) => {
+      await expect(runWithFixtures(["detail", "gone-job"], { "/jobs/gone-job": { redirect: target } })).rejects.toThrow(
+        "must stay on the fixture server",
+      )
+    },
+  )
+})
+
 describe("argument validation (no network)", () => {
   const cases: Array<[string, string[], string]> = [
     ["unknown flag", ["search", "-q", "unity", "--page", "2"], "UNKNOWN_FLAG"],
