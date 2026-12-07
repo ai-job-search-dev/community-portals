@@ -1,0 +1,428 @@
+// Data source: the JSON API behind the Bundesagentur für Arbeit (BA) Jobsuche
+// (www.arbeitsagentur.de/jobsuche). No account needed; the API expects the
+// fixed client id header `X-API-Key: jobboerse-jobsuche` that the BA's own web
+// app sends. It is a public client id, not a personal credential.
+//
+// The BA's terms of use (2a Abs. 3, as of 2026-11-10) forbid robots and the
+// unauthorised use of programming interfaces to read the portal's content for
+// data collection, so this portal ships `enabled: false`. See SKILL.md.
+
+export const API_HOST = "rest.arbeitsagentur.de"
+export const API_BASE = `https://${API_HOST}/jobboerse/jobsuche-service`
+export const SEARCH_URL = `${API_BASE}/pc/v6/jobs`
+/** The detail endpoint takes the base64-encoded reference number. v6 has no detail path (403). */
+export const DETAIL_URL = `${API_BASE}/pc/v4/jobdetails`
+/** Public page of a posting, for the `url` field. Never fetched by this CLI. */
+export const WEB_DETAIL_URL = "https://www.arbeitsagentur.de/jobsuche/jobdetail"
+export const PAGE_SIZE = 25
+
+const UA = "Mozilla/5.0 (compatible; arbeitsagentur-search-cli/1.0)"
+const API_KEY = "jobboerse-jobsuche"
+
+export function writeError(error: string, code: string): void {
+  process.stderr.write(JSON.stringify({ error, code }) + "\n")
+}
+
+/**
+ * Refuse any URL that is not https on the API host. The CLI builds every URL
+ * itself, so this is a guard against a future edit that lets a posting's own
+ * link (externeURL, allianzpartnerUrl) reach fetch.
+ */
+export function assertApiUrl(url: string): URL {
+  const parsed = new URL(url)
+  if (parsed.protocol !== "https:" || parsed.hostname !== API_HOST || parsed.username || parsed.password) {
+    throw new Error(`refusing to request ${parsed.origin}: only https://${API_HOST} is allowed`)
+  }
+  return parsed
+}
+
+/**
+ * GET JSON from the BA API with exponential backoff and jitter on 429/5xx.
+ * Returns null on 404. Redirects are not followed: the API answers directly,
+ * and a redirect would be the one way a request could leave the API host.
+ */
+export async function apiFetch(url: string): Promise<unknown | null> {
+  assertApiUrl(url)
+  const maxRetries = 6
+  let delay = 500
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": UA,
+        Accept: "application/json",
+        "X-API-Key": API_KEY,
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(15000),
+    })
+    if (response.status === 429 || response.status >= 500) {
+      if (attempt === maxRetries) {
+        throw new Error(`Request failed: ${response.status} ${response.statusText}`)
+      }
+      const jitter = Math.floor(Math.random() * 500)
+      await new Promise((r) => setTimeout(r, delay + jitter))
+      delay = Math.min(delay * 2, 8000)
+      continue
+    }
+    if (response.status === 404) return null
+    if (response.status >= 300 && response.status < 400) {
+      throw new Error(`Request failed: unexpected redirect (${response.status}) - not followed`)
+    }
+    if (!response.ok) {
+      throw new Error(`Request failed: ${response.status} ${response.statusText}`)
+    }
+    return response.json()
+  }
+  throw new Error("Request failed after max retries")
+}
+
+// ---------------------------------------------------------------------------
+// Output hygiene (copied from linkedin-search, the portal contract's reference)
+// ---------------------------------------------------------------------------
+
+function numericEntity(cp: number): string {
+  return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ""
+}
+
+export function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
+    .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
+    .replace(/&nbsp;/g, " ")
+    // Last, so "&amp;lt;" becomes the literal text "&lt;" and is not decoded twice.
+    .replace(/&amp;/g, "&")
+}
+
+/**
+ * Characters a reader of the posting never sees but a model reading this
+ * output does: C0/C1 controls other than tab, newline and carriage return, the
+ * soft hyphen, bidi marks/embeddings/overrides/isolates, zero-width characters
+ * and invisible operators, the BOM, variation selectors, and Unicode tag
+ * characters (U+E0000-E007F).
+ */
+const INVISIBLE_CHARS =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­؜᠎​-‏‪-‮⁠-⁯︀-️﻿\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu
+
+/** Strip INVISIBLE_CHARS from every string in a result, recursively: the CLI's output boundary. */
+export function stripInvisible<T>(value: T): T {
+  if (typeof value === "string") return value.replace(INVISIBLE_CHARS, "") as T
+  if (Array.isArray(value)) return value.map(stripInvisible) as T
+  if (value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, stripInvisible(v)])) as T
+  }
+  return value
+}
+
+const ATTRS = String.raw`(?:[^>"']|"[^"]*"|'[^']*')*`
+const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"])
+
+function isHiddenTag(attrs: string): boolean {
+  for (const m of attrs.matchAll(/([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) {
+    const name = m[1].toLowerCase()
+    const value = m[2] ?? m[3] ?? m[4] ?? ""
+    if (name === "hidden") return true
+    if (name === "style" && /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\b/i.test(value)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Drop markup a browser never renders - comments, <script>/<style>/<template>
+ * blocks, and elements with a `hidden` attribute or an inline
+ * `display:none` / `visibility:hidden` / `mso-hide:all` style. BA descriptions
+ * are Markdown, but employers paste HTML into them, and Markdown renderers
+ * pass inline HTML through: a hidden span would reach the model as plain words.
+ * Not detected, so kept: text hidden by a class, an external stylesheet,
+ * off-screen positioning, zero size or any other inline style.
+ */
+export function visibleHtml(html: string): string {
+  const src = html
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+    .replace(/<(script|style|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
+  const open = new RegExp(`<([a-zA-Z][a-zA-Z0-9-]*)(\\s${ATTRS})?>`, "g")
+  const kept: string[] = []
+  let from = 0
+  let m: RegExpExecArray | null
+  while ((m = open.exec(src)) !== null) {
+    if (!m[2] || !isHiddenTag(m[2])) continue
+    const tag = m[1].toLowerCase()
+    let end = open.lastIndex
+    if (!VOID_TAGS.has(tag)) {
+      const same = new RegExp(`<(/?)([a-zA-Z][a-zA-Z0-9-]*)${ATTRS}>`, "g")
+      same.lastIndex = end
+      end = src.length
+      let depth = 1
+      let s: RegExpExecArray | null
+      while ((s = same.exec(src)) !== null) {
+        if (s[2].toLowerCase() !== tag) continue
+        if (s[1]) depth--
+        else depth++
+        if (depth === 0) {
+          end = same.lastIndex
+          break
+        }
+      }
+    }
+    kept.push(src.slice(from, m.index))
+    from = end
+    open.lastIndex = end
+  }
+  kept.push(src.slice(from))
+  return kept.join("")
+}
+
+/**
+ * Turn a BA description (Markdown, sometimes with inline HTML or entities)
+ * into readable text: hidden markup removed, real tags stripped, entities
+ * decoded, paragraph breaks kept. Only tag-shaped text (`<p>`, `</li>`,
+ * `<br/>`) is stripped, so plain "<" in prose ("< 5 Jahre") survives.
+ */
+export function cleanDescription(raw: string): string {
+  const text = visibleHtml(raw)
+    .replace(/\r\n?/g, "\n")
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|li|ul|ol|div|h\d)\s*>/gi, "\n")
+    .replace(new RegExp(`</?[a-zA-Z][a-zA-Z0-9-]*(?:\\s${ATTRS})?/?>`, "g"), "")
+  return decodeHtmlEntities(text)
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
+// ---------------------------------------------------------------------------
+// Reference numbers and URLs
+// ---------------------------------------------------------------------------
+
+/**
+ * BA reference numbers: "<partner>-<id>-<suffix>", e.g. 10001-1003552327-S,
+ * 12265-350002_JB5305083-S, and partner ids with their own hyphens, even
+ * doubled ones (12951-42498840-1da2-4bfa--S, seen live 2026-12-01).
+ */
+const REFNR = /^\d{3,6}-[A-Za-z0-9_.][A-Za-z0-9_.-]*-[A-Z]$/
+
+/**
+ * Accept a bare reference number or a BA job-detail page URL
+ * (www.arbeitsagentur.de/jobsuche/jobdetail/<refnr>). Any other host is
+ * rejected, so a partner board's link cannot be mistaken for a BA posting.
+ */
+export function normalizeRef(input: string): string | null {
+  const trimmed = input.trim()
+  if (REFNR.test(trimmed)) return trimmed
+  const hasScheme = /^https?:\/\//i.test(trimmed)
+  if (!hasScheme && !/^(?:www\.)?arbeitsagentur\.de\//i.test(trimmed)) return null
+  let parsed: URL
+  try {
+    parsed = new URL(hasScheme ? trimmed : `https://${trimmed}`)
+  } catch {
+    return null
+  }
+  if (!/^(?:www\.)?arbeitsagentur\.de$/i.test(parsed.hostname) || parsed.username || parsed.password) return null
+  const m = parsed.pathname.match(/^\/jobsuche\/jobdetail\/([^/]+)\/?$/)
+  if (!m) return null
+  let ref: string
+  try {
+    ref = decodeURIComponent(m[1])
+  } catch {
+    return null
+  }
+  return REFNR.test(ref) ? ref : null
+}
+
+export function detailUrl(ref: string): string {
+  return `${DETAIL_URL}/${encodeURIComponent(Buffer.from(ref, "utf8").toString("base64"))}`
+}
+
+export function webUrl(ref: string): string {
+  return `${WEB_DETAIL_URL}/${encodeURIComponent(ref)}`
+}
+
+// ---------------------------------------------------------------------------
+// Flag mappings
+// ---------------------------------------------------------------------------
+
+/**
+ * The API's `veroeffentlichtseit` only honours 0, 1, 7, 14 and 28 (days). Any
+ * other value is silently ignored and returns every posting (verified live
+ * 2026-12-01: 3, 10, 30 all gave the unfiltered total). Map a requested age to
+ * the smallest bucket that covers it; the CLI then trims the rest by date.
+ * Returns null past 28 days: no bucket, client-side trimming only.
+ */
+export function jobageBucket(days: number): number | null {
+  for (const bucket of [0, 1, 7, 14, 28]) {
+    if (days <= bucket) return bucket
+  }
+  return null
+}
+
+/** `--worktime` values to the API's `arbeitszeit` codes. */
+export const WORKTIME: Record<string, string> = {
+  full: "vz",
+  part: "tz",
+  shift: "snw",
+  minijob: "mj",
+}
+
+/** `--type` values to the API's `angebotsart` codes. */
+export const OFFER_TYPE: Record<string, string> = {
+  job: "1",
+  "self-employed": "2",
+  apprenticeship: "4",
+  internship: "34",
+}
+
+// ---------------------------------------------------------------------------
+// Response mapping
+// ---------------------------------------------------------------------------
+
+export interface JobResult {
+  id: string
+  title: string
+  company: string | null
+  location: string | null
+  date: string | null
+  url: string
+  firstPublished: string | null
+  startDate: string | null
+  workTime: string | null
+  contract: string | null
+  salaryMin: number | null
+  salaryMax: number | null
+  remotePossible: boolean | null
+  offerType: string | null
+  /** Set when the posting lives on a partner board; its full text is there, not at the BA. */
+  externalUrl: string | null
+}
+
+export interface JobDetail extends JobResult {
+  description: string | null
+  temporaryAgency: boolean | null
+  partner: string | null
+}
+
+type Raw = Record<string, unknown>
+
+/** Own keys only: a lookup table must not answer "constructor" or "toString". */
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k)
+
+function str(v: unknown): string | null {
+  return typeof v === "string" && v.trim() ? v.trim() : null
+}
+
+function num(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null
+}
+
+function bool(v: unknown): boolean | null {
+  return typeof v === "boolean" ? v : null
+}
+
+function obj(v: unknown): Raw | null {
+  return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : null
+}
+
+function titleCase(s: string): string {
+  return s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, sep, c) => sep + c.toUpperCase())
+}
+
+/** "22297 Hamburg", plus "(+2 more)" when a posting lists several workplaces. */
+export function formatLocation(locations: unknown): string | null {
+  if (!Array.isArray(locations) || locations.length === 0) return null
+  const parts = locations
+    .map((l) => obj(obj(l)?.adresse))
+    .filter((a): a is Raw => a !== null)
+    .map((a) => {
+      const place = [str(a.plz), str(a.ort)].filter(Boolean).join(" ")
+      const land = str(a.land)
+      return land && land !== "DEUTSCHLAND" && place ? `${place} (${titleCase(land)})` : place || null
+    })
+    .filter((p): p is string => !!p)
+  if (parts.length === 0) return null
+  return parts.length === 1 ? parts[0] : `${parts[0]} (+${parts.length - 1} more)`
+}
+
+function workTime(e: Raw): string | null {
+  const kinds: string[] = []
+  if (e.arbeitszeitVollzeit === true) kinds.push("full-time")
+  if (
+    e.arbeitszeitTeilzeitVormittag === true ||
+    e.arbeitszeitTeilzeitNachmittag === true ||
+    e.arbeitszeitTeilzeitAbend === true ||
+    e.arbeitszeitTeilzeitFlexibel === true
+  ) {
+    kinds.push("part-time")
+  }
+  if (e.arbeitszeitSchichtNachtWochenende === true) kinds.push("shift/night/weekend")
+  if (e.istGeringfuegigeBeschaeftigung === true) kinds.push("minijob")
+  return kinds.length ? kinds.join(", ") : null
+}
+
+const CONTRACT: Record<string, string> = {
+  UNBEFRISTET: "permanent",
+  BEFRISTET: "fixed-term",
+}
+
+export function mapResult(e: Raw): JobResult | null {
+  const id = str(e.referenznummer)
+  const title = str(e.stellenangebotsTitel)
+  if (!id || !title) return null
+  const contract = str(e.vertragsdauer)
+  return {
+    id,
+    title,
+    company: str(e.firma),
+    location: formatLocation(e.stellenlokationen),
+    date: str(obj(e.veroeffentlichungszeitraum)?.von) ?? str(e.datumErsteVeroeffentlichung),
+    url: webUrl(id),
+    firstPublished: str(e.datumErsteVeroeffentlichung),
+    startDate: str(obj(e.eintrittszeitraum)?.von),
+    workTime: workTime(e),
+    contract: contract && own(CONTRACT, contract) ? CONTRACT[contract] : null,
+    salaryMin: num(e.gehaltsspanneVon),
+    salaryMax: num(e.gehaltsspanneBis),
+    remotePossible: bool(e.homeofficemoeglich),
+    offerType: str(e.stellenangebotsart),
+    externalUrl: str(e.externeURL),
+  }
+}
+
+/** One malformed entry must not break the rest: map each independently. */
+export function mapResults(list: unknown): JobResult[] {
+  if (!Array.isArray(list)) return []
+  const out: JobResult[] = []
+  for (const entry of list) {
+    const e = obj(entry)
+    if (!e) continue
+    const mapped = mapResult(e)
+    if (mapped) out.push(mapped)
+  }
+  return out
+}
+
+export function mapDetail(e: Raw): JobDetail | null {
+  const base = mapResult(e)
+  if (!base) return null
+  const desc = str(e.stellenangebotsBeschreibung)
+  return {
+    ...base,
+    description: desc ? cleanDescription(desc) || null : null,
+    temporaryAgency: bool(e.istArbeitnehmerUeberlassung),
+    partner: str(e.allianzpartnerName),
+  }
+}
+
+export function formatSalary(job: Pick<JobResult, "salaryMin" | "salaryMax">): string | null {
+  const fmt = (n: number) => `${Math.round(n).toLocaleString("de-DE")} €`
+  if (job.salaryMin !== null && job.salaryMax !== null) return `${fmt(job.salaryMin)} - ${fmt(job.salaryMax)}`
+  if (job.salaryMin !== null) return `from ${fmt(job.salaryMin)}`
+  if (job.salaryMax !== null) return `up to ${fmt(job.salaryMax)}`
+  return null
+}

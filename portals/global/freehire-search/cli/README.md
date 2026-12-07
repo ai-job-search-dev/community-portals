@@ -34,6 +34,14 @@ FREEHIRE_API_URL=http://localhost:8080 bun run src/cli.ts search -q "go"
 The freehire backend is MIT-licensed and stands up with one command via Docker
 Compose (`make up` → API on `:8080`, same `/api/v1/...` paths).
 
+A self-hosted instance serves its web pages on another origin (the frontend is on
+`:8090` in docker-compose). Set `FREEHIRE_WEB_URL` to it so results without an
+employer link point at an existing posting page:
+
+```bash
+FREEHIRE_API_URL=http://localhost:8080 FREEHIRE_WEB_URL=http://localhost:8090 bun run src/cli.ts search -q "go"
+```
+
 ## Commands
 
 | Command | Description |
