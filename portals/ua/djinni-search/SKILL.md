@@ -26,15 +26,18 @@ dependencies**: it runs with just `bun`.
 
 ## Terms and robots.txt
 
-Djinni's terms of use ([Умови користування](https://djinni.co/pricing), section
-"Блокування акаунту", quoted 2026-12-07; the page gives no last-changed date) list among
-the reasons Djinni may block an employer's account:
+Djinni has two terms pages, neither with a last-changed date (both read 2026-12-07). The
+employers' terms, [Умови користування](https://djinni.co/pricing) (the page the site
+footer links as its terms), list under "Блокування акаунту" among the reasons Djinni may
+block an employer's account:
 
 > отримання контактів та персональних даних кандидатів шляхом парсингу, фішингу або
 > публікації фейкових вакансій
 
 ("obtaining candidates' contacts and personal data by parsing, phishing or publishing fake
-vacancies"). It is the only clause on automated access, and it covers employers collecting
+vacancies"). The candidates' terms, [Умови використання Джина](https://djinni.co/terms-of-use),
+cover profiles, communication and account blocking, and say nothing about automated access
+or downloading content. So the only clause on automated access covers employers collecting
 candidate data. This skill reads only public vacancy pages and never candidate data, so it
 ships enabled. `robots.txt` allows the `/jobs/` pages it reads; the paths it disallows
 (`/jobs2`, `/q`, `/developers`, `/free-jobs`, `/set_lang`) are never requested.
@@ -123,7 +126,8 @@ skipped); `company`, `location` and `date` are `null` when missing. Each also ca
 `remoteOnly`, `offices`, `employmentType`, `experienceYears`, `english`, `salary`,
 `salaryTier` and `category`.
 
-`meta` is `{ count, page, total, lastPage }`. `count` is the results printed, after
+JSON output wraps the results as `{ meta, results }` (`table` and `plain` print only the
+results). `meta` is `{ count, page, total, lastPage }`. `count` is the results printed, after
 `--limit` and `--jobage`; `total` is every posting the search matches, the count Djinni
 shows in its "Всі" (All) tab (`null`, with a `TOTAL_UNAVAILABLE` warning on stderr, if
 that count is missing). `lastPage` is the last page number from Djinni's pagination (`0`

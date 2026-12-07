@@ -8,7 +8,8 @@ Public, unauthenticated pages on `djinni.co` used by this skill. Verified live o
 - The terms page (`/pricing`, linked in the footer as "Умови користування", no last-changed date) has one clause on automated access, under "Блокування акаунту", among the reasons Djinni may block an employer's account (quoted 2026-12-07):
   > отримання контактів та персональних даних кандидатів шляхом парсингу, фішингу або публікації фейкових вакансій
 
-  ("obtaining candidates' contacts and personal data by parsing, phishing or publishing fake vacancies"). This skill reads only public vacancy listings and never candidate data, so it ships `enabled: true`; for anything beyond low-volume personal use, check the current terms yourself.
+  ("obtaining candidates' contacts and personal data by parsing, phishing or publishing fake vacancies"). That page is the employers' terms.
+- The candidates' terms (`/terms-of-use`, "Умови використання Джина", not linked from the public pages, no last-changed date, read 2026-12-07) cover profile accuracy, communication rules, reporting a hire and account blocking; nothing on automated access, parsing or downloading content. This skill reads only public vacancy listings and never candidate data, so it ships `enabled: true`; for anything beyond low-volume personal use, check the current terms yourself.
 - No login, API key or bot wall: plain `fetch` with an honest User-Agent (`Mozilla/5.0 (compatible; djinni-cli/1.0)`) gets HTTP 200.
 - The page language follows the visitor's location and `Accept-Language`. On 2026-12-07, from a Ukrainian connection every request got `<html lang="uk">`, even with `Accept-Language: en` or none; from outside Ukraine, no header or `en` gets `<html lang="en">` with English labels. The CLI sends `Accept-Language: uk,en;q=0.8`, so it gets Ukrainian everywhere and parses Ukrainian labels. (`/set_lang` would also switch it, but robots.txt disallows it.)
 
