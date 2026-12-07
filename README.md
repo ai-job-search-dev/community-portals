@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ai-job-search-dev/ai-job-search/master/assets/mascot/pip_flight_loop.gif" alt="Pip, the courier bird" width="200">
+  <img src="assets/mascot/formation.gif" alt="Pip, the courier bird, leading a formation of community wingmen, one per country">
 </p>
 
 # AI Job Search: Community Portals

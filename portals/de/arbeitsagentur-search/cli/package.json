@@ -1,0 +1,20 @@
+{
+  "name": "arbeitsagentur-cli",
+  "version": "1.0.0",
+  "description": "CLI for searching the Bundesagentur für Arbeit Jobsuche (Germany's public employment service job board) - no account, zero runtime dependencies. Ships disabled: the BA's terms restrict automated access.",
+  "type": "module",
+  "main": "src/cli.ts",
+  "bin": {
+    "arbeitsagentur-search": "src/cli.ts"
+  },
+  "scripts": {
+    "start": "bun run src/cli.ts",
+    "test": "bun test --timeout 30000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/bun": "1.4.4"
+  }
+}

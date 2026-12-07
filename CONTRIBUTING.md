@@ -21,14 +21,15 @@ portals/<country>/<board>-search/
 1. Generate it with `/add-portal` in your AI Job Search checkout. That command is the portal contract.
 2. Copy the generated `.agents/skills/<board>-search/` folder to `portals/<country>/<board>-search/` here.
 3. Add yourself as its owner in `.github/CODEOWNERS` (see below).
-4. Open a PR with a [Conventional Commits](https://www.conventionalcommits.org/) title, e.g. `feat(dk): add jobindex-search`. One portal per PR.
+4. *Optional, for a new country:* give your country its wingman in the README header. Add its plumage and a 7x5 flag to `assets/mascot/wingmen.json`, then run, with [uv](https://docs.astral.sh/uv/), `uv run --no-project --with-requirements tools/requirements-mascot.txt python tools/build_formation.py`. Countries fly in order of how many portals they have. Skip it and a maintainer will do it.
+5. Open a PR with a [Conventional Commits](https://www.conventionalcommits.org/) title, e.g. `feat(dk): add jobindex-search`; CI checks it with commitizen, and again on every title edit. CI runs without maintainer approval, unless your GitHub account is new and you have nothing merged here yet. One portal per PR.
 
 Every PR is read before it merges. The bar is not code quality. It is these five things:
 
 1. **The contract.** `search` (`--format json|table|plain`) and `detail` (`--format json|plain`, `table` optional) commands, JSON errors on stderr with exit 1, backoff on 429/5xx, zero runtime dependencies, tests, and a `Query syntax:` line under the search command in `SKILL.md` stating whether the board honours phrase quoting and which operators it supports (`/scrape` follows it). Declare any deviation in the PR ("this board has no pagination, so `--page` isn't supported").
 2. **A safety pass.** No install or lifecycle scripts, no `trustedDependencies`, `bunfig.toml` or `.npmrc`, no requests beyond the board you declare, nothing reading environment variables or files beyond what the skill needs.
-3. **Honest scoping.** A personal-use note where the board's terms call for one. Anything metered or needing an API key ships `enabled: false`.
-4. **robots.txt and terms respected.** Document what the site allows and what the skill stays off. Boards that block automated access stay on the WebSearch fallback rather than getting a workaround.
+3. **Honest scoping.** A personal-use note where the board's terms call for one. Anything metered or needing an API key ships `enabled: false`, and so does a board whose terms restrict automated access or downloading its content: quote the clause in `SKILL.md`, so whoever switches the portal on has read it.
+4. **robots.txt and terms respected.** Document what the site allows and what the skill stays off, quoting the current terms with their date. Paths `robots.txt` disallows are never requested. Boards whose terms restrict automated access ship `enabled: false` (see 3); boards that technically block it stay on the WebSearch fallback rather than getting a workaround.
 5. **Search only.** Portals read postings. Nothing here fills in or submits applications.
 
 Run what CI runs, in the portal's `cli/` folder: `bun install`, `bun run typecheck`, `bun test`. Tests stay network-free; CI makes no live portal requests, on purpose.
