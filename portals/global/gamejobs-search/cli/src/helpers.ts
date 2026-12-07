@@ -233,7 +233,10 @@ export interface JobDetail extends JobCard {
   deadline: string | null
   /** The external apply link the posting page points to, or null. */
   applyUrl: string | null
-  /** False when the posting's validThrough has passed; a removed posting returns 404 and never reaches here. */
+  /**
+   * False when the board flags the posting "no longer be available" or its validThrough has
+   * passed; a removed posting returns 404 and never reaches here.
+   */
   isActive: boolean
 }
 
