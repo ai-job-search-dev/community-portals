@@ -284,7 +284,9 @@ export function splitCards(html: string): string[] {
 export function parseCard(chunk: string): JobCard | null {
   const slug = /href="\/(?:[a-z]{2}\/)?job\/([^"]+)"/.exec(chunk)?.[1] ?? null
   const title = textAfterDataCy(chunk, "title position on the job offer listing")
-  if (!slug || !title) return null
+  // The slug becomes a URL path (`url`, and `--dates` fetches it); "../api"
+  // would escape /job/, so apply the same check `detail` does.
+  if (!slug || !isSafeSegment(slug) || !title) return null
 
   // Company and salary used to sit inside dedicated custom tags
   // (<nfj-posting-item-city>, <nfj-posting-item-salary>); the portal has since

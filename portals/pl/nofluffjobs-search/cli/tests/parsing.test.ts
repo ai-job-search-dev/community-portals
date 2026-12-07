@@ -201,6 +201,17 @@ describe("card parsing", () => {
     expect(c.location).toBe("Zdalnie")
   })
 
+  test("a card whose link is not a single safe slug is skipped", () => {
+    // The slug becomes `--dates`' fetch path; "/job/../api" would resolve to
+    // /api, which robots.txt disallows.
+    const card = (href: string) =>
+      `<a nfj-postings-item="" href="${href}"><h3 data-cy="title position on the job offer listing"> Dev </h3></a>`
+    for (const href of ["/job/../api", "/pl/job/../../api", "/job/a/b", "/job/x?y=1", "/job/%2e%2e"]) {
+      expect(parseCard(card(href))).toBeNull()
+    }
+    expect(parseCard(card("/pl/job/java-dev-acme-krakow"))!.id).toBe("java-dev-acme-krakow")
+  })
+
   test("a card with no title is skipped, not returned half-empty", () => {
     expect(parseCard('nfj-postings-item href="/job/x"')).toBeNull()
   })
