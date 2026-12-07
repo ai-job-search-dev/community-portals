@@ -6,7 +6,7 @@ import {
   normalizeRegion,
   parseJobDetail,
   parseSearchPage,
-  parseTotal,
+  parseLastPage,
   suggestCategories,
 } from "../src/helpers";
 import { card, detailPage, ld, searchPage } from "./fixtures";
@@ -21,7 +21,7 @@ describe("parseSearchPage", () => {
       ld({ id: 900001, title: "Full-Stack Engineer (React, Node)", company: "Acme", employmentType: "PART_TIME", months: 48 }),
       ld({ id: 900002, title: "Frontend Developer & Designer", company: "Beta Labs", remote: false, months: 18, category: "JavaScript" }),
     ],
-    273,
+    356,
   );
 
   test("parses every card with the contract fields", () => {
@@ -56,9 +56,41 @@ describe("parseSearchPage", () => {
     expect(second.english).toBe("B2");
   });
 
-  test("reads the result total next to the heading", () => {
-    expect(parseTotal(page)).toBe(273);
-    expect(parseTotal("<html></html>")).toBeNull();
+  test("reads the last page from the last pagination link", () => {
+    expect(parseLastPage(page)).toBe(356);
+  });
+
+  test("a card with a salary and no company has company null", () => {
+    for (const pay of [{ salary: "до $6000" }, { tier: "$$" }]) {
+      const [c] = parseSearchPage(searchPage([card({ id: "900001", title: "Dev", ...pay })], []));
+      expect(c.company).toBeNull();
+    }
+  });
+
+  test("a text-secondary note in the salary area is not taken as the company", () => {
+    const html = searchPage([card({ id: "900001", title: "Dev", salary: "до $6000", company: "Acme" })], []).replace(
+      '<div class="fs-4 lh-1 flex-shrink-0">',
+      '<div class="fs-4 lh-1 flex-shrink-0"><span class="small text-secondary">per month</span>',
+    );
+    expect(parseSearchPage(html)[0].company).toBe("Acme");
+  });
+
+  test("on the last page, the last page is the active page", () => {
+    const last = searchPage([card({ id: "900001", title: "Dev" })], [], 7, 7);
+    expect(parseLastPage(last)).toBe(7);
+  });
+
+  test("a page without pagination is one page, or none when it has no cards", () => {
+    expect(parseLastPage(searchPage([card({ id: "900001", title: "Dev" })], []))).toBe(1);
+    expect(parseLastPage(searchPage([], []))).toBe(0);
+  });
+
+  test("page numbers outside the pagination block are not counted", () => {
+    const html = searchPage([card({ id: "900001", title: "Dev" })], []).replace(
+      "<main",
+      `<a class="page-link" href="?page=999">999</a><main`,
+    );
+    expect(parseLastPage(html)).toBe(1);
   });
 
   test("a card without a title is skipped and the rest still parse", () => {
@@ -100,6 +132,14 @@ describe("parseSearchPage", () => {
 });
 
 describe("parseJobDetail", () => {
+  test("reads a public salary, which the posting page shows in a span, not a strong", () => {
+    // Live 2026-12-07, /jobs/855410-api-developer/: <span class="text-success text-nowrap">до $4500</span>
+    const html = detailPage({ id: 900001, title: "API Developer", company: "Acme", descriptionHtml: "<p>Body</p>", salary: "до $4500" });
+    const job = parseJobDetail(html, "900001", "https://djinni.co/jobs/900001-x/");
+    expect(job!.salary).toBe("до $4500");
+    expect(job!.salaryTier).toBeNull();
+  });
+
   test("matches the posting when its identifier is a string or a PropertyValue object", () => {
     const base = detailPage({ id: 900001, title: "Full-Stack Engineer", company: "Acme", descriptionHtml: "<p>Text</p>" });
     for (const identifier of ['"900001"', '{"@type":"PropertyValue","name":"Djinni","value":900001}', '{"@type":"PropertyValue","value":" 900001 "}']) {

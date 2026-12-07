@@ -14,8 +14,37 @@ export function writeError(error: string, code: string): void {
 
 const UA = "Mozilla/5.0 (compatible; djinni-cli/1.0)"
 
-/** Fetch HTML with exponential backoff on 429/5xx. Returns "" on a 404. */
-export async function htmlFetch(url: string): Promise<string> {
+/**
+ * A 3xx seen with `followRedirects: false`. The message shows only the target's
+ * host and path (max 100 chars): `new URL()` drops the query and percent-encodes
+ * the rest, and the ASCII filter is a backstop.
+ */
+export class RedirectError extends Error {
+  /** The redirect target resolved against djinni.co, or null when absent or unparseable. */
+  readonly target: URL | null
+
+  constructor(location: string | null) {
+    let target: URL | null = null
+    try {
+      if (location) target = new URL(location, BASE_URL)
+    } catch {
+      target = null
+    }
+    const shown = target
+      ? (target.host === "djinni.co" ? "" : target.host) + target.pathname.replace(/[^\x21-\x7e]/g, "").slice(0, 100)
+      : "an unknown location"
+    super(`Djinni redirected the request to ${shown}`)
+    this.target = target
+  }
+
+  /** Djinni's answer to a page past the last one: the bare, unfiltered /jobs/. */
+  get isEndOfResults(): boolean {
+    return this.target?.origin === BASE_URL && this.target.pathname === "/jobs/" && this.target.search === ""
+  }
+}
+
+/** Fetch HTML with exponential backoff on 429/5xx. Returns "" on a 404; with `followRedirects: false`, a 3xx throws `RedirectError`. */
+export async function htmlFetch(url: string, { followRedirects = true } = {}): Promise<string> {
   const maxRetries = 6
   let delay = 500
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -23,11 +52,10 @@ export async function htmlFetch(url: string): Promise<string> {
       headers: {
         "User-Agent": UA,
         Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-        // Djinni renders its labels in Ukrainian for anonymous visitors; asking
-        // for it explicitly keeps the parsed labels stable.
+        // Outside Ukraine Djinni serves English unless asked; the parser reads Ukrainian labels.
         "Accept-Language": "uk,en;q=0.8",
       },
-      redirect: "follow",
+      redirect: followRedirects ? "follow" : "manual",
       signal: AbortSignal.timeout(15000),
     })
     if (response.status === 429 || response.status >= 500) {
@@ -40,6 +68,7 @@ export async function htmlFetch(url: string): Promise<string> {
       continue
     }
     if (response.status === 404) return ""
+    if (response.status >= 300 && response.status < 400) throw new RedirectError(response.headers.get("location"))
     if (!response.ok) {
       throw new Error(`Request failed: ${response.status} ${response.statusText}`)
     }
@@ -494,15 +523,46 @@ export function englishLevel(text: string | null | undefined): string | null {
 
 /** Public salary ("до $6000") and/or Djinni's relative tier ("$$$") from a header fragment. */
 function salaryFields(header: string): { salary: string | null; salaryTier: string | null } {
-  const pub = header.match(/<strong class="text-success[^"]*"[^>]*>([\s\S]*?)<\/strong>/i)
+  // Search cards use <strong class="text-success">, posting pages a bare <span>.
+  const pub = header.match(/<(strong|span) class="text-success[^"]*"[^>]*>([\s\S]*?)<\/\1>/i)
   const tier = header.match(/<span class="text-body-tertiary[^"]*"[^>]*>\s*(\$+)\s*<\/span>/i)
-  return { salary: pub ? clean(pub[1]) || null : null, salaryTier: tier ? tier[1] : null }
+  return { salary: pub ? clean(pub[2]) || null : null, salaryTier: tier ? tier[1] : null }
 }
 
-/** The result count Djinni prints next to the page heading, or null if absent. */
+/** The match count from the "Всі" tab (`<span class="nav-dj-tabs__count">75</span>`), or null. */
 export function parseTotal(html: string): number | null {
-  const m = html.match(/<\/h1>\s*<span class="fs-1[^"]*"[^>]*>\s*(\d+)\s*<\/span>/i)
-  return m ? parseInt(m[1], 10) : null
+  const tab = html.match(/<a\s[^>]*data-cy="jobs-tab-all"[^>]*>([\s\S]*?)<\/a>/i)?.[1]
+  const count = tab?.match(/<span class="[^"]*\bnav-dj-tabs__count\b[^"]*"[^>]*>\s*([\d\s\u00a0\u202f]+?)\s*<\/span>/i)?.[1]
+  return count ? parseInt(count.replace(/\D/g, ""), 10) : null
+}
+
+/** The search page's <main>, which holds the cards, the empty-search notice and the pagination. */
+function searchMain(html: string): string {
+  return html.split(/<\/main>/i)[0]
+}
+
+/** Each posting card's markup, from just after its `<div id="job-item-` anchor. */
+function cardChunks(html: string): string[] {
+  return searchMain(html).split('<div id="job-item-').slice(1)
+}
+
+/** Cards on the page, readable or not. */
+export function countCards(html: string): number {
+  return cardChunks(html).length
+}
+
+/** True when the page shows Djinni's "no vacancies for these filters" notice. */
+export function isEmptySearch(html: string): boolean {
+  return /Немає вакансій за обраними фільтрами/.test(searchMain(html))
+}
+
+/** The last page number from the pagination; without pagination, 1 if there are cards, else 0. */
+export function parseLastPage(html: string): number {
+  const main = searchMain(html)
+  const block = main.match(/<ul\s[^>]*class="[^"]*\bpagination\b[^"]*"[^>]*>([\s\S]*?)<\/ul>/i)?.[1]
+  const numbers = block ? [...block.matchAll(/class="page-link"[^>]*>\s*(\d+)\s*</gi)].map((m) => parseInt(m[1], 10)) : []
+  if (numbers.length > 0) return Math.max(...numbers)
+  return countCards(html) > 0 ? 1 : 0
 }
 
 export interface SearchParseOptions {
@@ -512,12 +572,19 @@ export interface SearchParseOptions {
   now?: number
 }
 
+/** Parse a search-results page; see parseSearchCards. */
+export function parseSearchPage(html: string, opts: SearchParseOptions = {}): JobCard[] {
+  return parseSearchCards(html, opts).cards
+}
+
 /**
  * Parse a search-results page. Cards are split on their `job-item-<id>` anchor
  * and parsed independently, so one malformed card cannot break the rest; each
  * is joined to its JSON-LD entry by id for the fields the card does not show.
+ * `readable` counts the cards that parsed, before the `maxAgeDays` filter, so
+ * a caller can tell "all filtered out" from "none could be read" in one pass.
  */
-export function parseSearchPage(html: string, opts: SearchParseOptions = {}): JobCard[] {
+export function parseSearchCards(html: string, opts: SearchParseOptions = {}): { cards: JobCard[]; readable: number } {
   const byId = new Map<string, LdPosting>()
   for (const p of jsonLdPostings(html)) {
     const id = ldId(p)
@@ -526,8 +593,8 @@ export function parseSearchPage(html: string, opts: SearchParseOptions = {}): Jo
   const now = opts.now ?? Date.now()
 
   const results: JobCard[] = []
-  const main = html.split(/<\/main>/i)[0]
-  for (const chunk of main.split('<div id="job-item-').slice(1)) {
+  let readable = 0
+  for (const chunk of cardChunks(html)) {
     const id = chunk.match(/^(\d+)"/)?.[1]
     if (!id) continue
     const ld = byId.get(id)
@@ -546,6 +613,7 @@ export function parseSearchPage(html: string, opts: SearchParseOptions = {}): Jo
     const titleHtml = header.match(/class="job-item__position[^"]*"[^>]*>([\s\S]*?)<\/h2>/i)?.[1]
     const title = pageOrLd(titleHtml, ld?.title)
     if (!title) continue
+    readable++
 
     if (opts.maxAgeDays !== undefined) {
       const posted = Date.parse(str(ld?.datePosted) ?? "")
@@ -553,9 +621,12 @@ export function parseSearchPage(html: string, opts: SearchParseOptions = {}): Jo
       if (!Number.isFinite(posted) || now - posted > opts.maxAgeDays * 86_400_000) continue
     }
 
-    const companyHtml = header.match(/<span class="small text-gray-800[^"]*"[^>]*>([\s\S]*?)<\/span>/i)?.[1]
+    // Both classes required, so other text-secondary text can't pass as the company.
+    const companyHtml = header.match(
+      /<\/h2>[\s\S]*?<span class="(?=[^"]*\btext-secondary\b)(?=[^"]*\bfw-medium\b)[^"]*"[^>]*>([\s\S]*?)<\/span>/i,
+    )?.[1]
     const locationHtml = meta.match(/class="location-text"[^>]*>([\s\S]*?)<\/span>/i)?.[1]
-    const labels = [...meta.matchAll(/<span class="text-nowrap"[^>]*>([\s\S]*?)<\/span>/gi)].map((m) => clean(m[1]))
+    const labels = [...meta.matchAll(/<span class="[^"]*\btext-nowrap\b[^"]*"[^>]*>([\s\S]*?)<\/span>/gi)].map((m) => clean(m[1]))
 
     results.push({
       id,
@@ -568,7 +639,7 @@ export function parseSearchPage(html: string, opts: SearchParseOptions = {}): Jo
       ...ldFields(ld),
     })
   }
-  return results
+  return { cards: results, readable }
 }
 
 /** Parse a single posting's page. `fetchedUrl` is the fallback when the page carries no canonical URL. */

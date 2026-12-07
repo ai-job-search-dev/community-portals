@@ -1,6 +1,7 @@
-// Synthetic pages that mirror the structure of Djinni's live markup (captured
-// 2026-10-30): the same class names, nesting and JSON-LD shape, with made-up
-// postings instead of real third-party listing text.
+// Synthetic pages that mirror the structure of Djinni's live markup (search
+// page recaptured 2026-12-07, detail page checked the same day): the same class
+// names, nesting and JSON-LD shape, with made-up postings instead of real
+// third-party listing text.
 
 export interface CardOpts {
   id: string;
@@ -25,39 +26,65 @@ export function card(o: CardOpts): string {
           title="Рівень зарплати відносно інших вакансій: $ — нижче середнього, $$$$ — найвищий"
         >${o.tier}</span>`
       : "";
-  return `<div id="job-item-${o.id}" class="job-item card-link fs-5 mb-4 rounded-2 p-2"
-  >
-    <div class="d-flex flex-column gap-1">
+  return `<div id="job-item-${o.id}" class="job-item py-2 border-bottom">
+    <div class="card-link fs-5 rounded-2 p-2 d-flex flex-column gap-2">
       <a href="/jobs/${o.id}-${o.slug ?? "test-role"}/"
         class="job_item__header-link d-flex flex-column gap-1 text-decoration-none"
       >
   <header class="row gx-2 align-items-start">
-    <div class="col">
-      <h2 class="job-item__position fs-4 m-0 mb-1">${o.title}</h2>
-      <div class="d-flex flex-wrap align-items-center column-gap-1">
-        ${o.company !== undefined ? `<span class="small text-gray-800 opacity-75 font-weight-500">${o.company}</span>` : ""}
+      <div class="col-auto">
+<div id="" class="userpic-wrapper userpic-color_0 userpic_sm_2 is-company-logo userpic--logo" data-initials="A">
+    <img class="userpic-image userpic-image_img" src="https://p.djinni.co/logo.jpg" loading="lazy" alt="" />
+</div>
       </div>
-    </div>
-    <div class="col-auto">
-      <div class="fs-5">
-        ${pay}
+    <div class="col d-flex flex-column justify-content-center" style="min-height: 48px;">
+      <div class="d-flex align-items-baseline justify-content-between column-gap-2 mb-1">
+        <h2 class="job-item__position fs-4 m-0">${o.title}</h2>
+        <div class="fs-4 lh-1 flex-shrink-0">
+          ${pay}
+        </div>
+      </div>
+      <div class="d-flex flex-wrap align-items-center column-gap-1" style="min-height: 1.5em;">
+        ${o.company !== undefined ? `<span class="fs-5 text-secondary fw-medium">${o.company}</span>` : ""}
+        <span class="d-flex flex-wrap align-items-center column-gap-1"><span class="text-primary" data-bs-toggle="tooltip" title="Компанія має підтверджені найми">
+  <svg class="bi bi-svg " aria-hidden="true" focusable="false"><use href="/static/icons/bootstrap-icons.svg#patch-check-fill"></use></svg>
+  </span></span>
       </div>
     </div>
   </header>
       </a>
-  <div class="fw-medium d-flex flex-wrap align-items-center column-gap-1">
-      <span class="text-nowrap">Тільки віддалено</span>
-      <span class="middot"> · </span>
-    <span>
-      ${o.location !== undefined ? `<span class="location-text">${o.location}</span>` : ""}
+  <div class="d-flex flex-column gap-1">
+  <div class="fw-medium text-gray-800 d-flex flex-wrap align-items-center column-gap-075 row-gap-1">
+      <span class="d-inline-flex align-items-center gap-1 text-nowrap">
+  <svg class="bi bi-svg text-secondary" aria-hidden="true" focusable="false"><use href="/static/icons/bootstrap-icons.svg#laptop"></use></svg>
+ Тільки віддалено
+      </span>
+    <span class="d-inline-flex align-items-center gap-1">
+  <svg class="bi bi-svg text-secondary flex-shrink-0" aria-hidden="true" focusable="false"><use href="/static/icons/bootstrap-icons.svg#geo-alt"></use></svg>
+      <span>
+        ${o.location !== undefined ? `<span class="location-text">${o.location}</span>` : ""}
+      </span>
     </span>
-      <span class="middot"> · </span>
-      <span class="text-nowrap">4 роки досвіду</span>
-      ${o.english ? `<span class="middot"> · </span><span class="text-nowrap">${o.english}</span>` : ""}
+      <span class="d-inline-flex align-items-center gap-1 text-nowrap">
+  <svg class="bi bi-svg text-secondary" aria-hidden="true" focusable="false"><use href="/static/icons/bootstrap-icons.svg#lightning-charge"></use></svg>
+ 4 роки досвіду
+      </span>
+      ${o.english ? `<span class="d-inline-flex align-items-center gap-1 text-nowrap">
+  <svg class="bi bi-svg text-secondary" aria-hidden="true" focusable="false"><use href="/static/icons/bootstrap-icons.svg#translate"></use></svg>
+ ${o.english}
+      </span>` : ""}
   </div>
+    <div class="job-item__tags">
+    <span class="badge badge-job-tag">
+      Продуктова компанія
+    </span>
+</div>
+  </div>
+        <div class="fs-4 my-2">
   <div id="job-description-${o.id}">
     <span class="js-truncated-text">Teaser text with <span class="location-text">TEASER LOCATION</span>... </span>
   </div>
+        </div>
     </div>
   </div>`;
 }
@@ -101,24 +128,100 @@ export function ld(o: LdOpts): Record<string, unknown> {
   };
 }
 
-export function searchPage(cards: string[], postings: unknown[] | string, total = 42): string {
+/** Djinni's pagination: the first pages, an ellipsis, then the last two. No block at all when there is one page. */
+function pagination(current: number, last: number): string {
+  if (last <= 1) return "";
+  const shown = [...new Set([1, 2, 3, 4, last - 1, last])].filter((n) => n >= 1 && n <= last).sort((a, b) => a - b);
+  const items: string[] = [];
+  let prev = 0;
+  for (const n of shown) {
+    if (n > prev + 1) items.push(`<li class="page-item disabled"><span class="page-link">…</span></li>`);
+    items.push(
+      n === current
+        ? `<li class="page-item active" aria-current="page">
+            <span class="page-link">${n}</span>
+          </li>`
+        : `<li class="page-item ">
+            <a
+              class="page-link"
+                href="?primary_keyword=Python&amp;page=${n}"
+            >
+              ${n}
+            </a>
+          </li>`,
+    );
+    prev = n;
+  }
+  return `<ul
+      class="pagination pagination_with_numbers"
+    >
+        <li class="page-item disabled">
+          <a class="page-link" href="#" tabindex="-1" aria-disabled="True"></a>
+        </li>
+${items.join("\n")}
+    </ul>`;
+}
+
+/** What Djinni shows in <main> instead of cards when nothing matches (live 2026-12-07). */
+export const EMPTY_NOTICE = `<div>
+                <p class="text-secondary">
+                  Немає вакансій за обраними фільтрами
+                </p>
+              </div>`;
+
+/** `n` minimal cards with ids from `firstId` up. */
+export function cards(n: number, firstId = 900100): string[] {
+  return Array.from({ length: n }, (_, i) => card({ id: String(firstId + i), title: `Role ${i + 1}`, company: "Acme" }));
+}
+
+/**
+ * A search page. `total` is the count in the "Всі" tab; by default it is
+ * consistent with `lastPage` and the cards given, and `null` leaves it out.
+ */
+export function searchPage(
+  cards: string[],
+  postings: unknown[] | string,
+  lastPage = 1,
+  currentPage = 1,
+  total: number | null = Math.max(lastPage - 1, 0) * 15 + cards.length,
+): string {
   const json = typeof postings === "string" ? postings : JSON.stringify(postings);
+  const tabs =
+    total === null
+      ? ""
+      : `<div class="nav-dj-tabs-bar">
+  <ul class="nav nav-pills nav-dj-tabs">
+      <li class="nav-item">
+        <a href="/jobs/" class="nav-link active"
+           aria-current="page"
+           data-cy="jobs-tab-all">
+          Всі
+            <span class="nav-dj-tabs__count">${total}</span>
+        </a>
+      </li>
+  </ul>
+</div>`;
   return `<!doctype html><html lang="uk"><head>
 <script type="application/ld+json">
       ${json}
 </script></head><body>
-<header class="mb-4">
-  <div class="d-flex align-items-baseline gap-2">
+<header class="mb-2">
+  <div class="d-flex flex-wrap justify-content-between align-items-center column-gap-3 row-gap-2 mb-2">
     <h1 class="mb-0">
-      Вакансії на Djinni
+      Вакансії
     </h1>
-    <span class="fs-1 fw-bold text-muted" style="line-height:1.2;">${total}</span>
+<select id="jobs_sortby" name="sortby" class="form-select form-select-sm js-jobs-sort-select" aria-label="Сортувати">
+    <option value="date" selected>Спочатку нові</option>
+</select>
   </div>
+  ${tabs}
 </header>
 <main id="jobs_main">
+  ${cards.length === 0 ? EMPTY_NOTICE : ""}
   <ul class="list-unstyled list-jobs mb-4">
 ${cards.join("\n")}
   </ul>
+  ${pagination(currentPage, lastPage)}
 </main>
 <footer><span class="location-text">FOOTER LOCATION</span></footer>
 </body></html>`;
@@ -131,6 +234,8 @@ export interface DetailOpts {
   descriptionHtml: string;
   postings?: unknown[] | string;
   tier?: string;
+  /** A public salary, shown instead of the tier (live markup 2026-12-07). */
+  salary?: string;
   english?: string;
   location?: string;
 }
@@ -158,7 +263,13 @@ export function detailPage(o: DetailOpts): string {
       </div>
       <div class="col-auto">
         <div class="fs-3 fw-bold">
-    <span class="text-body-tertiary fw-medium" data-bs-toggle="tooltip" title="Рівень зарплати">${o.tier ?? "$$$"}</span>
+    ${
+      o.salary
+        ? `<span class="text-success text-nowrap">
+    ${o.salary}
+</span>`
+        : `<span class="text-body-tertiary fw-medium" data-bs-toggle="tooltip" title="Рівень зарплати">${o.tier ?? "$$$"}</span>`
+    }
         </div>
       </div>
     </div>

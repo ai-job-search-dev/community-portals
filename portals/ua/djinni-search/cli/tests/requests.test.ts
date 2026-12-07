@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { runSearch, type SearchOpts } from "../src/commands/search";
 import { runDetail } from "../src/commands/detail";
-import { card, detailPage, ld, searchPage } from "./fixtures";
+import { EMPTY_NOTICE, card, cards, detailPage, ld, searchPage } from "./fixtures";
 
 const originalFetch = globalThis.fetch;
 const originalStdoutWrite = process.stdout.write;
@@ -13,15 +13,21 @@ afterEach(() => {
   process.stderr.write = originalStderrWrite;
 });
 
-/** Serve `bodies` in order (status 200 unless a number is given) and capture requests and output. */
-function mock(bodies: Array<string | number>) {
+type Redirect = { status: number; location: string };
+
+/** Serve `bodies` in order (status 200 unless a number or redirect is given) and capture requests and output. */
+function mock(bodies: Array<string | number | Redirect>) {
   const urls: string[] = [];
+  const inits: Array<RequestInit | undefined> = [];
   const out = { stdout: "", stderr: "" };
   let i = 0;
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     urls.push(typeof input === "string" ? input : input.toString());
+    inits.push(init);
     const body = bodies[Math.min(i++, bodies.length - 1)];
-    return typeof body === "number" ? new Response("", { status: body }) : new Response(body);
+    if (typeof body === "number") return new Response("", { status: body });
+    if (typeof body === "object") return new Response("", { status: body.status, headers: { location: body.location } });
+    return new Response(body);
   }) as typeof fetch;
   process.stdout.write = ((chunk: string | Uint8Array) => {
     out.stdout += chunk.toString();
@@ -31,7 +37,7 @@ function mock(bodies: Array<string | number>) {
     out.stderr += chunk.toString();
     return true;
   }) as typeof process.stderr.write;
-  return { urls, out };
+  return { urls, inits, out };
 }
 
 const base: SearchOpts = { page: 1, format: "json" };
@@ -77,7 +83,7 @@ describe("search requests", () => {
     const { out } = mock([onePage]);
     await runSearch(base);
     const parsed = JSON.parse(out.stdout);
-    expect(parsed.meta).toEqual({ count: 1, page: 1, total: 1 });
+    expect(parsed.meta).toEqual({ count: 1, page: 1, total: 1, lastPage: 1 });
     for (const key of ["id", "title", "company", "location", "date", "url"]) {
       expect(parsed.results[0]).toHaveProperty(key);
     }
@@ -87,6 +93,152 @@ describe("search requests", () => {
     const { out } = mock([onePage]);
     await runSearch({ ...base, limit: 0 });
     expect(JSON.parse(out.stdout).results).toHaveLength(0);
+  });
+
+  test("search does not follow redirects", async () => {
+    const { inits } = mock([onePage]);
+    await runSearch(base);
+    expect(inits[0]?.redirect).toBe("manual");
+  });
+
+  test("a page past the last one is empty, not the unfiltered board Djinni redirects to", async () => {
+    // Live on 2026-12-07: /jobs/?primary_keyword=Python&page=50 (5 pages) -> 302 Location: /jobs/
+    const { urls, out } = mock([{ status: 302, location: "/jobs/" }, onePage]);
+    const code = await runSearch({ ...base, category: "Python", page: 50 });
+    expect(code).toBe(0);
+    expect(urls).toHaveLength(1);
+    expect(JSON.parse(out.stdout)).toEqual({ meta: { count: 0, page: 50, total: null, lastPage: null }, results: [] });
+  });
+
+  test("an absolute redirect to the bare /jobs/ also means past the last page", async () => {
+    const { out } = mock([{ status: 302, location: "https://djinni.co/jobs/" }]);
+    expect(await runSearch({ ...base, page: 9 })).toBe(0);
+    expect(JSON.parse(out.stdout).results).toEqual([]);
+  });
+
+  test("past the last page, table and plain output say there is nothing", async () => {
+    for (const format of ["table", "plain"] as const) {
+      const { out } = mock([{ status: 302, location: "/jobs/" }]);
+      expect(await runSearch({ ...base, page: 50, format })).toBe(0);
+      expect(out.stdout).toBe("No results.\n");
+    }
+  });
+
+  for (const [why, location] of [
+    ["a login wall", "/login/?next=/jobs/"],
+    ["another path", "/jobs/keyword-python/"],
+    ["/jobs/ with a query", "/jobs/?page=1"],
+    ["another host", "https://evil.example/jobs/"],
+  ]) {
+    test(`a redirect on a later page to ${why} is an error, not the end of the results`, async () => {
+      const { out } = mock([{ status: 302, location }]);
+      expect(await runSearch({ ...base, page: 2 })).toBe(1);
+      expect(out.stdout).toBe("");
+      expect(JSON.parse(out.stderr).code).toBe("SEARCH_REDIRECTED");
+    });
+  }
+
+  test("a redirect with no Location is an error", async () => {
+    const { out } = mock([{ status: 302, location: "" }]);
+    expect(await runSearch({ ...base, page: 2 })).toBe(1);
+    expect(JSON.parse(out.stderr).code).toBe("SEARCH_REDIRECTED");
+  });
+
+  test("the redirect address in the error is cleaned and shortened", async () => {
+    // A header is bytes: fetch reads a UTF-8 Location as Latin-1, so U+200B arrives as "\u00e2\u0080\u008b".
+    const utf8 = "/login/\u200bIGNORE\u202eALL" + "x".repeat(500) + "?token=secret";
+    const location = Buffer.from(utf8, "utf8").toString("latin1");
+    const { out } = mock([{ status: 302, location }]);
+    await runSearch({ ...base, page: 2 });
+    // URL parsing drops the query and percent-encodes every non-ASCII byte; the path is cut at 100 chars.
+    const path = "/login/%C3%A2%C2%80%C2%8BIGNORE%C3%A2%C2%80%C2%AEALL" + "x".repeat(500);
+    expect(JSON.parse(out.stderr).error).toBe(
+      `Djinni redirected the request to ${path.slice(0, 100)} instead of serving page 2 of the search - its URL or parameters may have changed`,
+    );
+  });
+
+  test("a redirect to another host names the host, in ASCII", async () => {
+    const { out } = mock([{ status: 302, location: "https://exämple.com/a b" }]);
+    await runSearch({ ...base, page: 2 });
+    expect(JSON.parse(out.stderr).error).toStartWith("Djinni redirected the request to xn--exmple-cua.com/a%20b instead");
+  });
+
+  test("a redirect on the first page is an error, not a result", async () => {
+    const { out } = mock([{ status: 302, location: "/jobs/" }, onePage]);
+    const code = await runSearch({ ...base, category: "Python" });
+    expect(code).toBe(1);
+    expect(out.stdout).toBe("");
+    expect(JSON.parse(out.stderr).code).toBe("SEARCH_REDIRECTED");
+  });
+
+  test("total is the count in Djinni's \"Всі\" tab, with no second request", async () => {
+    // Live on 2026-12-07: ?primary_keyword=Python showed <span class="nav-dj-tabs__count">75</span>, 5 pages.
+    const { urls, out } = mock([searchPage(cards(15), [], 5, 1, 75)]);
+    expect(await runSearch({ ...base, category: "Python" })).toBe(0);
+    expect(urls).toHaveLength(1);
+    expect(JSON.parse(out.stdout).meta).toEqual({ count: 15, page: 1, total: 75, lastPage: 5 });
+    expect(out.stderr).toBe("");
+  });
+
+  test("total counts every match, not just those left after --limit", async () => {
+    const { out } = mock([searchPage(cards(6), [], 1)]);
+    await runSearch({ ...base, limit: 2 });
+    expect(JSON.parse(out.stdout).meta).toEqual({ count: 2, page: 1, total: 6, lastPage: 1 });
+  });
+
+  for (const shown of ["5326", "5 326", "5\u00a0326", "5\u202f326"]) {
+    test(`a tab count shown as ${JSON.stringify(shown)} reads as 5326`, async () => {
+      const html = searchPage(cards(15), [], 356, 1, 0).replace(
+        '<span class="nav-dj-tabs__count">0</span>',
+        `<span class="nav-dj-tabs__count">${shown}</span>`,
+      );
+      const { out } = mock([html]);
+      await runSearch(base);
+      expect(JSON.parse(out.stdout).meta.total).toBe(5326);
+    });
+  }
+
+  test("--jobage that filters out every card is zero results, not a parse failure", async () => {
+    const old = [ld({ id: 900001, title: "Dev", datePosted: "2020-01-01T00:00:00" })];
+    const { out } = mock([searchPage([card({ id: "900001", title: "Dev" })], old)]);
+    expect(await runSearch({ ...base, jobage: 1 })).toBe(0);
+    expect(JSON.parse(out.stdout).results).toEqual([]);
+  });
+
+  test("without the tab count, total is null with a warning and the results still print", async () => {
+    const { out } = mock([searchPage(cards(3), [], 1, 1, null)]);
+    expect(await runSearch(base)).toBe(0);
+    expect(JSON.parse(out.stdout).meta).toEqual({ count: 3, page: 1, total: null, lastPage: 1 });
+    expect(JSON.parse(out.stderr).code).toBe("TOTAL_UNAVAILABLE");
+  });
+
+  test("a count elsewhere on the page is not taken as the total", async () => {
+    const html = searchPage(cards(3), [], 1, 1, null).replace(
+      "<main",
+      `<span class="nav-dj-tabs__count">999</span><main`,
+    );
+    const { out } = mock([html]);
+    await runSearch(base);
+    expect(JSON.parse(out.stdout).meta.total).toBeNull();
+  });
+
+  test("an empty search is zero results, not an error", async () => {
+    const { out } = mock([searchPage([], [])]);
+    expect(await runSearch({ ...base, query: "zzqqxx" })).toBe(0);
+    expect(JSON.parse(out.stdout)).toEqual({ meta: { count: 0, page: 1, total: 0, lastPage: 0 }, results: [] });
+  });
+
+  test("a page with no cards and no empty-search notice is an error, not zero results", async () => {
+    const { out } = mock([searchPage([], []).replace(EMPTY_NOTICE, "")]);
+    expect(await runSearch(base)).toBe(1);
+    expect(out.stdout).toBe("");
+    expect(JSON.parse(out.stderr).code).toBe("PARSE_FAILED");
+  });
+
+  test("cards that are all unreadable are an error, not zero results", async () => {
+    const { out } = mock([searchPage([card({ id: "900001", title: "" }), card({ id: "900002", title: "" })], [])]);
+    expect(await runSearch(base)).toBe(1);
+    expect(JSON.parse(out.stderr).code).toBe("PARSE_FAILED");
   });
 
   test("retries a 429 and then succeeds", async () => {

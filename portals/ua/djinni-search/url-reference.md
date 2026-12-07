@@ -1,13 +1,16 @@
 # Djinni URL Reference
 
-Public, unauthenticated pages on `djinni.co` used by this skill. Verified live on 2026-10-30.
+Public, unauthenticated pages on `djinni.co` used by this skill. Verified live on 2026-10-30; search markup, terms and language rechecked 2026-12-07.
 
 ## Access
 
 - `robots.txt` (`User-agent: *`) disallows only `/jobs2`, `/q`, `/developers`, `/free-jobs` and `/set_lang`. `/jobs/` and posting pages are allowed.
-- The terms page (`/pricing`, linked as "Умови користування") bans employers from harvesting candidates' contacts or personal data by parsing. This skill reads only public vacancy listings and never candidate data; for anything beyond low-volume personal use, check the current terms yourself.
+- The terms page (`/pricing`, linked in the footer as "Умови користування", no last-changed date) has one clause on automated access, under "Блокування акаунту", among the reasons Djinni may block an employer's account (quoted 2026-12-07):
+  > отримання контактів та персональних даних кандидатів шляхом парсингу, фішингу або публікації фейкових вакансій
+
+  ("obtaining candidates' contacts and personal data by parsing, phishing or publishing fake vacancies"). This skill reads only public vacancy listings and never candidate data, so it ships `enabled: true`; for anything beyond low-volume personal use, check the current terms yourself.
 - No login, API key or bot wall: plain `fetch` with an honest User-Agent (`Mozilla/5.0 (compatible; djinni-cli/1.0)`) gets HTTP 200.
-- Pages render in Ukrainian for anonymous visitors whatever `Accept-Language` says. `/set_lang` would switch it, but robots.txt disallows it, so the CLI parses Ukrainian labels.
+- The page language follows the visitor's location and `Accept-Language`. On 2026-12-07, from a Ukrainian connection every request got `<html lang="uk">`, even with `Accept-Language: en` or none; from outside Ukraine, no header or `en` gets `<html lang="en">` with English labels. The CLI sends `Accept-Language: uk,en;q=0.8`, so it gets Ukrainian everywhere and parses Ukrainian labels. (`/set_lang` would also switch it, but robots.txt disallows it.)
 
 ## Search
 
@@ -27,7 +30,7 @@ Query params (all optional; no params = the whole board, newest first):
 | `location` | Office city | `kyiv`, `lviv`, `kharkiv`, `odesa`, `dnipro`, … (22 slugs, listed in `CITIES`) |
 | `salary` | Monthly salary filter, USD | integer, e.g. `3000` |
 | `editorial` | Editorial flags | `has_public_salary` · `ukrainian_product` · `miltech` · `reservation` |
-| `page` | Pagination | 1-indexed, 15 results per page |
+| `page` | Pagination | 1-indexed, 15 results per page. A page past the last one 302-redirects to the unfiltered `/jobs/` (checked 2026-12-07), so the CLI does not follow redirects on search: a redirect to the bare `/jobs/` on a later page is reported as an empty page, and any other redirect is an error |
 
 `all_keywords` syntax, from result totals on 2026-11-12 (`full-text` / `basic-search`):
 
@@ -45,12 +48,13 @@ There is **no posting-age parameter**; `--jobage` filters client-side on `datePo
 Server-rendered HTML. Two sources, joined by job id:
 
 1. **Cards**, one per posting, inside `<main id="jobs_main">`:
-   - Anchor: `<div id="job-item-<id>" class="job-item ...">` (the CLI splits on this)
+   - Anchor: `<div id="job-item-<id>" class="job-item py-2 border-bottom">` (the CLI splits on this)
    - Link: `<a href="/jobs/<id>-<slug>/" class="job_item__header-link ...">`
-   - Inside `<header>`: title `<h2 class="job-item__position ...">`, company `<span class="small text-gray-800 opacity-75 font-weight-500">`, salary either `<strong class="text-success ...">до $6000</strong>` (public) or `<span class="text-body-tertiary fw-medium" title="Рівень зарплати...">$$$</span>` (relative tier)
-   - Meta row after `</header>`: `<span class="location-text">` (candidate countries), and `<span class="text-nowrap">` labels such as `Тільки віддалено`, `4 роки досвіду`, `Англійська - B1`, the domain. Multi-format roles carry no work-format label here.
+   - Inside `<header>`: title `<h2 class="job-item__position ...">`, then, below it, company `<span class="fs-5 text-secondary fw-medium">`; between them, salary either `<strong class="text-success ...">до $6000</strong>` (public) or `<span class="text-body-tertiary fw-medium" title="Рівень зарплати...">$$$</span>` (relative tier)
+   - Meta row after `</header>`: `<span class="location-text">` (candidate countries), and `<span class="d-inline-flex align-items-center gap-1 text-nowrap">` labels (an icon `<svg>`, then the text) such as `Тільки віддалено`, `4 роки досвіду`, `Англійська - B1`, the domain. Multi-format roles carry no work-format label here.
    - Teaser: `<div id="job-description-<id>">` (not used)
-   - Result total: `<span class="fs-1 fw-bold text-muted">273</span>` right after the page `<h1>`
+   - Result count: the `<span class="fs-1 …">` that followed the `<h1>` is gone (by 2026-12-07). The count is now in the "Всі" tab under the heading, `<a … data-cy="jobs-tab-all">Всі <span class="nav-dj-tabs__count">75</span></a>`; it follows the filters, keyword search included (on 2026-12-07: Python 75, Python + remote 55, `all_keywords=React` + `region=eu` 26 over 2 pages, `all_keywords=LLM` full-text 255 over 17 pages, an unmatched keyword 0, the whole board 5326 over 356 pages) and stays the same on every page. It is printed without a thousands separator; the CLI also accepts spaces and no-break spaces in it.
+   - Pagination, `<ul class="pagination pagination_with_numbers">` at the end of `<main>`, links the first pages, then `…`, then the last two (`page=355`, `page=356`); on the last page that number is the active `<span class="page-link">`. One-page results have no pagination block, and a search with no matches shows `<p class="text-secondary">Немає вакансій за обраними фільтрами</p>` instead of cards.
 2. **JSON-LD**: one `<script type="application/ld+json">` holding an array of schema.org `JobPosting`, same order as the cards. Fields used: `identifier` (a number today; a digit string, or a schema.org `PropertyValue` object whose `value` is a number or a digit string, is read the same way, with surrounding whitespace ignored; anything else matches no posting), `title`, `url`, `hiringOrganization.name`, `datePosted` (naive local ISO, e.g. `2026-10-30T14:43:11.372863`), `validThrough` (+30 days), `employmentType` (`FULL_TIME`, `PART_TIME`, …), `jobLocationType` (`TELECOMMUTE` only on remote-only roles), `jobLocation` (Place or list of Places with `addressLocality` city arrays), `experienceRequirements.monthsOfExperience`, `category`.
 
 ## Detail

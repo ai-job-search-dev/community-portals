@@ -1,7 +1,11 @@
 import {
+  RedirectError,
   SEARCH_URL,
+  countCards,
   htmlFetch,
-  parseSearchPage,
+  isEmptySearch,
+  parseSearchCards,
+  parseLastPage,
   parseTotal,
   stripInvisible,
   writeError,
@@ -72,6 +76,7 @@ function renderTable(cards: JobCard[]): string {
 }
 
 function renderPlain(cards: JobCard[]): string {
+  if (cards.length === 0) return "No results."
   return cards
     .map((c) => {
       const facts = [
@@ -93,31 +98,70 @@ function renderPlain(cards: JobCard[]): string {
     .join("\n\n")
 }
 
+interface SearchMeta {
+  /** Number of postings the search matches, from Djinni's "Всі" tab; null when it is missing. */
+  total: number | null
+  /** The search's last page number (0 when nothing matches), or null past the last page. */
+  lastPage: number | null
+}
+
+function writeResults(opts: SearchOpts, cards: JobCard[], meta: SearchMeta): void {
+  if (opts.format === "table") {
+    process.stdout.write(renderTable(cards) + "\n")
+  } else if (opts.format === "plain") {
+    process.stdout.write(renderPlain(cards) + "\n")
+  } else {
+    process.stdout.write(
+      JSON.stringify({ meta: { count: cards.length, page: opts.page, ...meta }, results: cards }, null, 2) + "\n",
+    )
+  }
+}
+
+function writeWarning(warning: string, code: string): void {
+  process.stderr.write(JSON.stringify({ warning, code }) + "\n")
+}
+
 export async function runSearch(opts: SearchOpts): Promise<number> {
   try {
-    const html = await htmlFetch(buildUrl(opts))
+    let html: string
+    try {
+      // A page past the last one 302s to the unfiltered /jobs/; following it would print the wrong results.
+      html = await htmlFetch(buildUrl(opts), { followRedirects: false })
+    } catch (e) {
+      if (!(e instanceof RedirectError)) throw e
+      if (opts.page > 1 && e.isEndOfResults) {
+        writeResults(opts, [], { total: null, lastPage: null })
+        return 0
+      }
+      writeError(`${e.message} instead of serving page ${opts.page} of the search - its URL or parameters may have changed`, "SEARCH_REDIRECTED")
+      return 1
+    }
     // htmlFetch maps a 404 to "". For a posting that means it is gone; for the
     // search page it means Djinni moved it, which must not pass as zero results.
     if (html === "") {
       writeError("Djinni's search page returned 404 - its URL may have changed", "NOT_FOUND")
       return 1
     }
-    let cards = stripInvisible(parseSearchPage(html, { maxAgeDays: opts.jobage }))
+    // Zero results must mean Djinni found nothing, not that its markup changed.
+    const onPage = countCards(html)
+    const parsed = parseSearchCards(html, { maxAgeDays: opts.jobage })
+    if (onPage === 0 ? !isEmptySearch(html) : parsed.readable === 0) {
+      writeError(
+        onPage === 0
+          ? "Djinni's search page has neither job cards nor its no-results notice - its markup may have changed"
+          : `none of the ${onPage} job cards on Djinni's search page could be read - its markup may have changed`,
+        "PARSE_FAILED",
+      )
+      return 1
+    }
+    let cards = stripInvisible(parsed.cards)
     if (opts.limit !== undefined && opts.limit >= 0) cards = cards.slice(0, opts.limit)
 
-    if (opts.format === "table") {
-      process.stdout.write(renderTable(cards) + "\n")
-    } else if (opts.format === "plain") {
-      process.stdout.write(renderPlain(cards) + "\n")
-    } else {
-      process.stdout.write(
-        JSON.stringify(
-          { meta: { count: cards.length, page: opts.page, total: parseTotal(html) }, results: cards },
-          null,
-          2,
-        ) + "\n",
-      )
+    const total = parseTotal(html)
+    if (total === null && opts.format === "json") {
+      writeWarning("Djinni's result count (the \"Всі\" tab) was not found - its markup may have changed; total is null", "TOTAL_UNAVAILABLE")
     }
+    writeResults(opts, cards, { total, lastPage: parseLastPage(html) })
     return 0
   } catch (e) {
     writeError(e instanceof Error ? e.message : String(e), "SEARCH_FAILED")
