@@ -26,8 +26,8 @@
     }
   ],
   "sha256": {
-    "build_formation.py": "8f236f39731571bee3584527472b395fb7c9a6f7662d3f3c8b82a54f5381f3cd",
-    "formation.gif": "ce1728f5dbee54d734f557c230d0c3c144c61ac61de4ec2ee0a536ca86bf28e4",
+    "build_formation.py": "01d74d1728917b0ae8d183d564efca3e19cf370cc816a9854d3b3986529111b1",
+    "formation.gif": "bb1c1bf918dc49ea3a52ee5b4b39cc6dcfcd1fb6bb676cab15446c8f87489939",
     "pip_flight_loop.gif": "14db7f7c4f3919a0b6f18add023c53941582a32f51645eb3b84ddebedf1830c3",
     "requirements-mascot.txt": "15ee210113fba4fa5659633f4737b7a894951145697c508f3793ba122154a956",
     "wingmen.json": "36f6f0b7fad02040fa5ade24ab149beb196d2f974bd9c981694358c972628dc3"
