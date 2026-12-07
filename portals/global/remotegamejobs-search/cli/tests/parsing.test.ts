@@ -109,6 +109,26 @@ describe("parseDetail on the captured posting page", () => {
   })
 })
 
+describe("parseDetail apply link", () => {
+  // The apply button as rendered live on 2026-12-07 for a posting that takes applications
+  // by email (about half of them); the address is replaced.
+  const emailApply =
+    '<h1>Technical Lead</h1><a class="btn btn-primary btn-lg" rel="nofollow external" aria-haspopup="dialog" ' +
+    'aria-controls="apply-email" data-apply-dialog="apply-email" ' +
+    'href="mailto:careers@example.com?subject=Application%3A%20Technical%20Lead%20via%20Remote%20Game%20Jobs">Apply</a>'
+
+  test("an email application keeps its mailto: link", () => {
+    expect(parseDetail(emailApply, "x").applyUrl).toBe(
+      "mailto:careers@example.com?subject=Application%3A%20Technical%20Lead%20via%20Remote%20Game%20Jobs",
+    )
+  })
+
+  test("a mailto: link outside the apply button is not taken as the apply link", () => {
+    const html = '<h1>T</h1><div class="trix-content"><a href="mailto:someone@example.com">mail</a></div>'
+    expect(parseDetail(html, "x").applyUrl).toBeNull()
+  })
+})
+
 describe("normalizeSlug", () => {
   test("accepts a slug and remotegamejobs.com posting URLs", () => {
     expect(normalizeSlug("skymap-games-multiplayer-engineer-unity-remote-job")).toBe("skymap-games-multiplayer-engineer-unity-remote-job")

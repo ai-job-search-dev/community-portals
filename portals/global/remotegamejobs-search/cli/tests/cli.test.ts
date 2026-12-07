@@ -111,6 +111,16 @@ describe("detail through the real CLI with saved responses", () => {
     expect(result.stdout).toBe("")
     expect(JSON.parse(result.stderr).code).toBe("NOT_FOUND")
   })
+
+  test("a removed posting the board redirects to the home page is NOT_FOUND, not the home page", async () => {
+    const { result } = await runWithFixtures(["detail", "gone-job"], {
+      "/jobs/gone-job": { redirect: "/" },
+      "/": "search-unity.html",
+    })
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe("")
+    expect(JSON.parse(result.stderr).code).toBe("NOT_FOUND")
+  })
 })
 
 describe("argument validation (no network)", () => {

@@ -30,11 +30,12 @@ export async function runCLI(args: string[], preload = NO_NETWORK): Promise<CLIR
  * Run the real CLI against a local server that serves saved fixtures by path.
  * The preload rewrites only requests for remotegamejobs.com paths listed in
  * `routes` and throws on anything else, so a test can never reach the live board.
- * A route mapped to a number answers with that status and an empty body.
+ * A route mapped to a number answers with that status and an empty body; one mapped
+ * to `{ redirect }` answers 302 to that path on the same server.
  */
 export async function runWithFixtures(
   args: string[],
-  routes: Record<string, string | number>,
+  routes: Record<string, string | number | { redirect: string }>,
 ): Promise<{ result: CLIResult; requests: URL[] }> {
   const requests: URL[] = [];
   const dir = mkdtempSync(join(tmpdir(), "remotegamejobs-fixture-"));
@@ -47,6 +48,7 @@ export async function runWithFixtures(
       requests.push(url);
       const route = routes[url.pathname];
       if (typeof route === "number") return new Response("", { status: route });
+      if (typeof route === "object") return new Response("", { status: 302, headers: { Location: route.redirect } });
       return new Response(Bun.file(join(import.meta.dir, "fixtures", String(route))), {
         headers: { "Content-Type": (route.endsWith(".xml") || route.endsWith(".rss")) ? "application/rss+xml" : "text/html; charset=utf-8" },
       });

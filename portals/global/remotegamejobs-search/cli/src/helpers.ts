@@ -200,7 +200,11 @@ export function writeError(error: string, code: string): void {
   process.stderr.write(JSON.stringify({ error, code }) + "\n")
 }
 
-/** Fetch text with exponential backoff on 429/5xx. Returns "" on a 404. */
+/**
+ * Fetch text with exponential backoff on 429/5xx. Returns "" on a 404, and when a request
+ * for any other page is redirected to the home page, which is how the board answers for a
+ * posting that no longer exists.
+ */
 export async function textFetch(url: string): Promise<string> {
   const maxRetries = 6
   let delay = 500
@@ -224,6 +228,7 @@ export async function textFetch(url: string): Promise<string> {
       continue
     }
     if (response.status === 404) return ""
+    if (response.redirected && new URL(response.url).pathname === "/" && new URL(url).pathname !== "/") return ""
     if (!response.ok) {
       throw new Error(`Request failed: ${response.status} ${response.statusText}`)
     }
@@ -256,7 +261,10 @@ export interface JobDetail extends JobCard {
   applicantLocation: string | null
   /** JSON-LD validThrough, YYYY-MM-DD, or null. */
   deadline: string | null
-  /** The board's apply redirect. Printed for the reader, never fetched (robots.txt disallows /goto/). */
+  /**
+   * The board's apply redirect, or a mailto: link when the studio takes applications by email.
+   * Printed for the reader, never fetched (robots.txt disallows /goto/).
+   */
   applyUrl: string | null
 }
 
@@ -383,7 +391,11 @@ export function parseDetail(html: string, slug: string): JobDetail {
   const byline = html.match(/<div class="byline">([\s\S]*?)<\/div>/i)?.[1] ?? ""
   const bylineLinks = [...byline.matchAll(/<a [^>]*>([\s\S]*?)<\/a>/gi)].map((m) => clean(m[1]))
   const typeLevel = fact(html, "Type · level")
-  const apply = html.match(/href="((?:https:\/\/remotegamejobs\.com)?\/goto\/[a-z0-9-]+)"/i)?.[1]
+  // Postings apply through the /goto/ redirect or, for about half of them, by email from
+  // the same apply button.
+  const apply =
+    html.match(/href="((?:https:\/\/remotegamejobs\.com)?\/goto\/[a-z0-9-]+)"/i)?.[1] ??
+    html.match(/<a class="btn btn-primary[^"]*"[^>]*href="(mailto:[^"\s]+)"/i)?.[1]?.replace(/&amp;/g, "&")
 
   let description: string | null = null
   const body = extractDivContent(html, "trix-content")
