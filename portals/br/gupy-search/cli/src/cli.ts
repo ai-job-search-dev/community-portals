@@ -41,11 +41,13 @@ USAGE
 
 SEARCH FLAGS
   --query, -q <text>      Keywords (job title, skill, or role). Recommended.
-  --location, -l <text>   City name filter, e.g. "Goiânia". Optional — combine with --remote
+  --location, -l <text>   City name filter, spelled as Gupy does (accents and capitals
+                          count: "Goiânia", not "Goiania"). Optional — combine with --remote
                           for remote-only results regardless of city.
   --remote <mode>         remote | hybrid | onsite. Filter by workplace type.
   --jobage <days>         Posted within N days. Applied client-side (Gupy's API has
-                          no posting-age parameter) against each job's publishedDate.
+                          no posting-age parameter) against each job's publishedDate,
+                          on the fetched page only (results come newest first).
   --page <n>              1-indexed page (10 results/page). Default 1.
   --limit, -n <n>         Cap results emitted (client-side).
   --format <fmt>          json (default) | table | plain.

@@ -121,9 +121,12 @@ data is server-rendered into the HTML. `detail` fetches the page and reads, in o
   Job pages live under `/job/...`, which is allowed. `detail` only fetches `/job/` and
   `/jobs/` paths on an `https://<company>.gupy.io` host, and applies the same check to
   every redirect before following it.
-- Terms: Gupy publishes no terms of use for the public job portal or for candidates
-  (checked 2026-11-18: the gupy.io and portal.gupy.io footers link only privacy notices;
-  the candidate privacy notice has no clause on automated access).
+- Terms: "Termos de Uso do Gupy Recrutamento e Seleção" for candidates, version of
+  01/07/2026 (https://www.gupy.io/termos-de-uso-recrutamento-e-selecao-candidatos, checked
+  2026-12-07). They cover the "Portal de vagas" and, under "É proibido à Pessoa Candidata",
+  forbid "agregar, copiar ou duplicar partes do Gupy Recrutamento e Seleção, incluindo
+  oportunidades de trabalho expiradas". Hence `enabled: false` and the personal-use-only
+  scope in `SKILL.md`.
 - User-Agent: `Mozilla/5.0 (compatible; gupy-cli/1.0)`. Both hosts answer it normally
   (checked 2026-11-18).
 
