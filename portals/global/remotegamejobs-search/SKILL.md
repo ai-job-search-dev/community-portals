@@ -61,7 +61,9 @@ bun run .agents/skills/remotegamejobs-search/cli/src/cli.ts detail <slug|url> [-
 `slug` is the `id` from `search` results (e.g. `skymap-games-multiplayer-engineer-unity-remote-job`);
 a `https://remotegamejobs.com/jobs/<slug>` URL also works. Returns the full description, the
 remote scope, `applicantLocation` (the posting's structured applicant-country rule),
-type and level, salary, posted and valid-through dates, and the apply link.
+type and level, salary, posted and valid-through dates, and the apply link (the board's
+`/goto/` redirect, or a `mailto:` link when the studio takes applications by email). A
+removed posting redirects to the home page, which `detail` reports as `NOT_FOUND`.
 
 ## Usage examples
 

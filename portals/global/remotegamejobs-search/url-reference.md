@@ -22,7 +22,7 @@ GET https://remotegamejobs.com/search?query=<text>
 | `query` | Full-text keywords; all words must match. Quotes ignored, `OR` is a plain word, `-term` is a plain term. An empty value lists every live posting. |
 
 No paging: every match comes back on one page (the board holds a few dozen live postings).
-`page=` is ignored. Unknown parameter names (e.g. `q`) are ignored too and return every posting.
+`page=2` and later return no postings (checked 2026-12-07), so everything is on page 1. Unknown parameter names (e.g. `q`) are ignored too and return every posting.
 
 ## Category pages
 
@@ -36,7 +36,8 @@ Categories: `art-and-animation`, `business-analysis`, `community-management`, `d
 
 ### Card anchors (search and category pages)
 
-One `<a title="<Company> is hiring <Role> (Remote Job)" class="card" href="https://remotegamejobs.com/jobs/<slug>">` per posting:
+One `<a title="<Company> is hiring <Role> (Remote Job)" class="card" data-turbo-frame="_top" href="https://remotegamejobs.com/jobs/<slug>">` per posting
+(other attributes can sit between `class` and `href`, and newer slugs end in a UUID):
 
 - title: `<h3>Role</h3>` (followed by an optional `<span class="pxb">New</span>`)
 - company: `<div class="sub"><b>Company</b></div>`
@@ -71,5 +72,8 @@ GET https://remotegamejobs.com/jobs/<slug>
   `<span class="px">Salary</span><span class="sal">...</span>`,
   `<span class="px">Skills</span>...` ("Not listed" when empty).
 - Description: `<div class="trix-content">` (nested; the outermost one is read).
-- Apply: `href="/goto/<slug>"` (robots-disallowed; printed, never fetched).
-- A removed posting returns 404.
+- Apply: the `<a class="btn btn-primary ...">` button links either to `/goto/<slug>`
+  (robots-disallowed; printed, never fetched) or, for studios that take applications by
+  email (about half the postings on 2026-12-07), to `mailto:<address>?subject=...`.
+- A removed or unknown slug redirects (301/302) to the home page, which would otherwise
+  parse as a posting; the CLI reports it as `NOT_FOUND`. An actual 404 is handled the same way.
