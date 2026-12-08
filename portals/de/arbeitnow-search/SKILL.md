@@ -21,8 +21,9 @@ allowed-tools: Bash(bun run .agents/skills/arbeitnow-search/cli/src/cli.ts *)
 Search live job listings via Arbeitnow's free public job-board API. No authentication
 needed, **zero runtime dependencies** — it runs with just `bun`. It is an aggregator that leans toward
 English-speaking-friendly and remote-friendly roles. Germany is its home market, but the feed is
-multi-country: many results are in the UK, France, Switzerland or the Netherlands, so pass
-`--location` when you only want Germany.
+multi-country: many results are in the UK, France, Switzerland or the Netherlands. `--location`
+narrows by city or region; it is a substring filter, not a country filter, and most German rows
+name only the city.
 
 ## Personal use, low volume
 
@@ -35,7 +36,7 @@ don't use it for bulk data collection, and run it on your own responsibility.** 
 ## When to use this skill
 
 - Search for job openings in Germany by job title/keyword, company, or tag
-- Filter to roles posted within the last N days
+- Filter to roles updated within the last N days
 - Get the full description, employment type, and posting/expiry dates of a specific posting
 - Look specifically for English-speaking-friendly German-market roles (Arbeitnow's listings
   skew toward tech/startup companies that post in English)
@@ -83,7 +84,7 @@ bun run .agents/skills/arbeitnow-search/cli/src/cli.ts search -q "Product Owner"
 # Product Manager roles in Berlin
 bun run .agents/skills/arbeitnow-search/cli/src/cli.ts search -q "Product Manager" -l Berlin --format table
 
-# Roles posted in the last 14 days
+# Roles updated in the last 14 days
 bun run .agents/skills/arbeitnow-search/cli/src/cli.ts search -q "Product" --jobage 14 --format table
 
 # Older postings (page 2, further back in time)

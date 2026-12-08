@@ -34,10 +34,12 @@ GET https://www.arbeitnow.com/api/job-board-api?page=<n>
 
 This is a real, documented public API (Arbeitnow markets it as a free job-board API for
 developers — see `meta.info` in any response for a link to their blog post about it). The
-response embeds its own terms:
+response embeds its own terms in `meta.terms` (re-checked 2026-12-08):
 
 > "This is a free public API for jobs, please do not abuse. I would appreciate linking back to
-> the site. By using the API, you agree to the terms of service present on Arbeitnow.com"
+> the site. By using the API, you agree to the terms of service present on Arbeitnow.com. For
+> commercial use, please get in touch and propose a monthly fee in €. In general, donations are
+> welcome: https://paypal.me/adithyasri"
 
 **Keep volume low** per that notice, even though nothing here is robots.txt-disallowed.
 
