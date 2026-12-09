@@ -193,7 +193,7 @@ def build(root: Path) -> int:
         canvas = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
         for i, style in enumerate(styles):
             layer, offset = slots[i]
-            x = round(lead_x - (layer - 1) * dx - 140 * scale)
+            x = round(lead_x - 100 - (layer - 2) * dx - 140 * scale)
             y = round(MID_Y + offset * dy - 170 * scale)
             canvas.alpha_composite(
                 sprite(style, (f + 2 * i + 1) % len(pip), scale), (x, y)

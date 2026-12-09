@@ -161,6 +161,25 @@ class FormationBuildTests(unittest.TestCase):
         self.assertGreater(sizes[1][0], sizes[0][0])
         self.assertGreater(sizes[1][1], sizes[0][1])
 
+    def test_build_never_hides_a_flag(self):
+        for n in range(1, 28):
+            countries = {f"c{i:02d}": 1 for i in range(n)}
+            wingmen = {
+                c: dict(
+                    WINGMEN["dk"], flag=["fffffff"] * 5, colors={"f": f"#0102{i:02x}"}
+                )
+                for i, c in enumerate(countries)
+            }
+            root, result = self.build(countries, wingmen)
+            self.assertEqual(0, result.returncode, result.stderr)
+            with Image.open(root / "assets" / "mascot" / "formation.gif") as im:
+                for frame in range(im.n_frames):
+                    im.seek(frame)
+                    colors = {rgb: k for k, rgb in im.convert("RGB").getcolors(4096)}
+                    for i in range(n):
+                        with self.subTest(countries=n, frame=frame, flag=i):
+                            self.assertEqual(28 * 20, colors.get((1, 2, i), 0))
+
     def test_build_flies_only_real_countries(self):
         root, result = self.build({"dk": 1})
         self.assertEqual(0, result.returncode, result.stderr)
