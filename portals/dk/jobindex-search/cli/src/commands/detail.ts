@@ -161,7 +161,7 @@ function fragmentText(fragment: string | null | undefined): string | null {
   return decodeHtmlEntities(stripTags(fragment)).replace(/\s+/g, " ").trim() || null
 }
 
-/** A `jobtext-jobad__metadata-item` value, keyed by its icon's label ("Virksomhed", "Lokation"): an `aria-label` or, live since 2026-12, an `<svg><title>`. */
+/** A `jobtext-jobad__metadata-item` value, keyed by its icon's label ("Virksomhed", "Lokation"): an `aria-label` on the `<svg>` or its first child `<title>`, as on the 2026-12-08 pages. */
 function jobtextMeta(html: string, label: string): string | null {
   const m = html.match(
     new RegExp(
@@ -224,11 +224,11 @@ export function parseDetailPage(html: string, url: string, id: string): DetailRe
   if (isJobtext) {
     // The sidebar company card names the employer itself; the header item can
     // read "Jobindex søger for <employer>" on recruitment ads, so it is the
-    // fallback for ads without a card. The card name closes on its own tag and
-    // never crosses a <div>, so a malformed name falls back instead of running
-    // on into the rest of the sidebar.
+    // fallback for ads without a card. The card name closes on its own tag
+    // within 300 characters of markup and never crosses a <div>, so a malformed
+    // name falls back instead of running on into the rest of the sidebar.
     const card = visible.match(
-      /<([a-z][a-z0-9]*)(?=[\s>])[^>]*class="vp-card__name"[^>]*>((?:(?!<\/?div\b)[\s\S]){0,300}?)<\/\1>/i,
+      /<([a-z][a-z0-9]*)(?=[\s>])[^<>]*class="vp-card__name"[^<>]*>((?:(?!<\/?div\b)[\s\S]){0,300}?)<\/\1>/i,
     )
     company =
       fragmentText(card?.[2]) ??

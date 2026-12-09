@@ -197,7 +197,7 @@ describe("parseDetailPage - jobtext-jobad layout", () => {
     expect(d.hours).toBe("Fuldtid");
   });
 
-  test("an unclosed company card name does not close on a shorter tag", () => {
+  test("falls back to the header when the card name is never closed", () => {
     const page = JOBTEXT_PAGE.replace(
       /<a class="vp-card__name"[^>]*>([^<]*)<\/a>/,
       '<span class="vp-card__name">$1<a href="/virksomhed/1089">Se alle job</a><s>x</s>',
@@ -212,7 +212,19 @@ describe("parseDetailPage - jobtext-jobad layout", () => {
       '<div class="jobtext-jobad__metadata">' + '<div class="jobtext-jobad__metadata-item"><svg class="a"><use></use> '.repeat(5000),
     );
     const start = performance.now();
-    parseDetailPage(page, URL, "h1704469");
+    const d = parseDetailPage(page, URL, "h1704469");
     expect(performance.now() - start).toBeLessThan(1000);
+    expect(d.location).toBe("Odense SV");
+  });
+
+  test("many unclosed start tags parse in linear time", () => {
+    const page = JOBTEXT_PAGE.replace(
+      "<p>Hos os får du</p>",
+      '<p>Hos os får du</p>' + '<b class="vp-card__nam" '.repeat(20000) + ">",
+    );
+    const start = performance.now();
+    const d = parseDetailPage(page, URL, "h1704469");
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(d.company).toBe("GASA GROUP Denmark A/S");
   });
 });
