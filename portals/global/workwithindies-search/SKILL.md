@@ -116,4 +116,4 @@ with exit code `1`.
 - Tags hold the category and the engagement (`Full Time`, `Part Time`, `Contract`,
   `Freelance`).
 - The CLI retries 429/5xx with exponential backoff and jitter. It follows no redirect: a moved feed is an error.
-- Each option takes one value; giving it twice (`-q unity -q unreal`) is a `BAD_ARG` error rather than keeping only the last.
+- Each value-taking option accepts one value; giving it twice (`-q unity -q unreal`) is a `BAD_ARG` error rather than keeping only the last.
