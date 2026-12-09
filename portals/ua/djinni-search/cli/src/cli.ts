@@ -247,10 +247,10 @@ async function main(): Promise<number> {
   return fail(`Unknown command "${cmd}"`, "BAD_CMD")
 }
 
-// The reader went away (`| head`): stop quietly instead of a non-JSON EPIPE trace.
+// The reader went away (`| head`): drop the rest quietly instead of a non-JSON
+// EPIPE trace, and keep the exit code main() returns.
 process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e
-  process.exit()
 })
 
 main()
