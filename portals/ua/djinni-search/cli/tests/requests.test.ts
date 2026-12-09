@@ -302,6 +302,14 @@ describe("detail requests", () => {
     expect(JSON.parse(out.stderr).code).toBe("NOT_FOUND");
   });
 
+  for (const disallowed of ["q", "developers"]) {
+    test(`a backslash slug cannot climb out of /jobs/ to the robots.txt-disallowed /${disallowed}`, async () => {
+      const { urls } = mock([page]);
+      await runDetail({ id: `855979-a\\..\\..\\${disallowed}`, format: "json" });
+      for (const u of urls) expect(new URL(u).pathname).toStartWith("/jobs/855979-");
+    });
+  }
+
   test("an off-host URL is rejected before any request", async () => {
     const { urls, out } = mock([page]);
     expect(await runDetail({ id: "https://boards.greenhouse.io/acme/jobs/855979", format: "json" })).toBe(1);

@@ -706,7 +706,7 @@ const PLACEHOLDER_SLUG = "x"
 export function detailTarget(input: string): { id: string; path: string } | null {
   const trimmed = input.trim()
   if (/^\d{4,}$/.test(trimmed)) return { id: trimmed, path: `/jobs/${trimmed}-${PLACEHOLDER_SLUG}/` }
-  const segment = trimmed.match(/^(\d{4,})-([^/\s?#]+)\/?$/)
+  const segment = trimmed.match(/^(\d{4,})-([^/\\\s?#]+)\/?$/)
   if (segment) return { id: segment[1], path: `/jobs/${segment[1]}-${segment[2]}/` }
 
   const hasScheme = /^https?:\/\//i.test(trimmed)
