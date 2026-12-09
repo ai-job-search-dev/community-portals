@@ -70,7 +70,8 @@ Query syntax: every word is required; double or single quotes inside the argumen
 
 Key flags:
 - `--query <text>` / `-q <text>` — keywords. Djinni's basic search matches titles and tags.
-  Quote multi-word values (`-q "React Native"`): a stray unquoted word is an error, not ignored.
+  Quote multi-word values (`-q "React Native"`): a stray unquoted word is an error, not ignored,
+  and so is a flag given twice.
 - `--search-type <type>` — `basic` (default), `full-text` (whole description, broader and noisier), or `title`. Needs `--query`.
 - `--category <name>` / `-c <name>` — a Djinni category such as `"React.js"`, `"JavaScript"`, `"Fullstack"`, `"Node.js"`, `"Python"`, `"QA Automation"`. Matched case-insensitively; an unknown name exits 1 with suggestions, because Djinni would silently ignore it and return the whole board.
 - `--employment <mode>` — `remote`, `parttime`, or `office`.
