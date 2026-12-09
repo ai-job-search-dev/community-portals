@@ -1,3 +1,4 @@
+import functools
 import hashlib
 import json
 import shutil
@@ -58,6 +59,28 @@ def write_manifest(root, ranking):
         },
     }
     (mascot / "formation.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+@functools.cache
+def probe_frames(n):
+    countries = {f"c{i:02d}": 1 for i in range(n)}
+    wingmen = {
+        c: dict(WINGMEN["dk"], flag=["fffffff"] * 5, colors={"f": f"#0102{i:02x}"})
+        for i, c in enumerate(countries)
+    }
+    root = make_root(countries, wingmen)
+    try:
+        result = run(root)
+        if result.returncode:
+            raise AssertionError(result.stderr)
+        with Image.open(root / "assets" / "mascot" / "formation.gif") as im:
+            frames = []
+            for f in range(im.n_frames):
+                im.seek(f)
+                frames.append(im.convert("RGB"))
+            return frames
+    finally:
+        shutil.rmtree(root)
 
 
 def run(root, *args):
@@ -163,22 +186,66 @@ class FormationBuildTests(unittest.TestCase):
 
     def test_build_never_hides_a_flag(self):
         for n in range(1, 28):
-            countries = {f"c{i:02d}": 1 for i in range(n)}
-            wingmen = {
-                c: dict(
-                    WINGMEN["dk"], flag=["fffffff"] * 5, colors={"f": f"#0102{i:02x}"}
-                )
-                for i, c in enumerate(countries)
-            }
-            root, result = self.build(countries, wingmen)
-            self.assertEqual(0, result.returncode, result.stderr)
-            with Image.open(root / "assets" / "mascot" / "formation.gif") as im:
-                for frame in range(im.n_frames):
-                    im.seek(frame)
-                    colors = {rgb: k for k, rgb in im.convert("RGB").getcolors(4096)}
-                    for i in range(n):
-                        with self.subTest(countries=n, frame=frame, flag=i):
-                            self.assertEqual(28 * 20, colors.get((1, 2, i), 0))
+            for frame, im in enumerate(probe_frames(n)):
+                colors = {rgb: k for k, rgb in im.getcolors(4096)}
+                for i in range(n):
+                    with self.subTest(countries=n, frame=frame, flag=i):
+                        self.assertEqual(28 * 20, colors.get((1, 2, i), 0))
+
+    def test_build_draws_flags_beneath_other_birds(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import build_formation as B
+
+        with Image.open(MASCOT / "pip_flight_loop.gif") as gif:
+            pip = []
+            for f in range(gif.n_frames):
+                gif.seek(f)
+                pip.append(gif.convert("RGBA").crop(B.CROP))
+
+        def scaled(f, s):
+            size = (round(pip[f].width * s), round(pip[f].height * s))
+            return pip[f].resize(size, Image.NEAREST)
+
+        def first_teal(im):
+            px = im.load()
+            return next(
+                (x, y)
+                for y in range(im.height)
+                for x in range(im.width)
+                if px[x, y][:3] == B.PIP_BODY
+            )
+
+        slots, layer = [], 2
+        while len(slots) < 30:
+            offsets = sorted(
+                (j - (layer - 1) / 2 for j in range(layer)), key=lambda o: (abs(o), o)
+            )
+            slots += [(layer, o) for o in offsets]
+            layer += 1
+        for n in range(1, 31):
+            depth = max(1, slots[n - 1][0] - 1)
+            dy, dx = min(80, 240 / depth), min(100, 400 / depth)
+            scale = 0.22 * dy / 80
+            lead_x = B.PIP_X + 140 * B.PIP_SCALE
+            for f, im in enumerate(probe_frames(n)):
+                px = im.load()
+                gx, gy = first_teal(im)
+                sx, sy = first_teal(scaled(f, B.PIP_SCALE))
+                ox = gx - B.PIP_X - sx
+                oy = gy - round(B.MID_Y - 170 * B.PIP_SCALE) - sy
+                covered = empty = 0
+                for j, (layer, offset) in enumerate(slots[:n]):
+                    x = round(lead_x - 100 - (layer - 2) * dx - 140 * scale) + ox
+                    y = round(B.MID_Y + offset * dy - 170 * scale) + oy
+                    bird = scaled((f + 2 * j + 1) % len(pip), scale).getchannel("A")
+                    for v in range(bird.height):
+                        for u in range(bird.width):
+                            if bird.getpixel((u, v)) >= 128:
+                                c = px[x + u, y + v]
+                                empty += c == (0, 0, 0)
+                                covered += c[:2] == (1, 2) and c[2] != j
+                with self.subTest(countries=n, frame=f):
+                    self.assertEqual((0, 0), (empty, covered))
 
     def test_build_flies_only_real_countries(self):
         root, result = self.build({"dk": 1})

@@ -191,21 +191,21 @@ def build(root: Path) -> int:
     frames = []
     for f in range(len(pip)):
         canvas = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        free = Image.new("L", (WIDTH, HEIGHT), 255)
         for i, style in enumerate(styles):
             layer, offset = slots[i]
             x = round(lead_x - 100 - (layer - 2) * dx - 140 * scale)
             y = round(MID_Y + offset * dy - 170 * scale)
-            canvas.alpha_composite(
-                sprite(style, (f + 2 * i + 1) % len(pip), scale), (x, y)
-            )
+            bird = sprite(style, (f + 2 * i + 1) % len(pip), scale)
+            canvas.alpha_composite(bird, (x, y))
             fx, fy = round(x + 196 * scale), round(y + 250 * scale)
             colors = {**BASE_COLORS, **style.get("colors", {})}
             for row, line in enumerate(style["flag"]):
                 for col, ch in enumerate(line):
                     x0, y0 = fx + col * CELL, fy + row * CELL
-                    canvas.paste(
-                        (*_rgb(colors[ch]), 255), (x0, y0, x0 + CELL, y0 + CELL)
-                    )
+                    box = (x0, y0, x0 + CELL, y0 + CELL)
+                    canvas.paste((*_rgb(colors[ch]), 255), box, free.crop(box))
+            free.paste(0, (x, y), bird)
         canvas.alpha_composite(
             sprite({}, f, PIP_SCALE), (PIP_X, round(MID_Y - 170 * PIP_SCALE))
         )
