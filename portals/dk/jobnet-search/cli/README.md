@@ -27,7 +27,7 @@ bun install
 | `suggestions` | Typeahead suggestions for job title / keyword search |
 
 All commands accept `--format json|table|plain` (default: `json`).
-Errors are written to **stderr** as JSON and the process exits with code `1`. API, argument and missing-required errors use `{ "error": "...", "code": "..." }`; invalid flag values are rejected by Bunli as `{ "ok": false, "error": { "kind": "validation", "message": "...", ... } }`.
+Errors are written to **stderr** as JSON and the process exits with code `1`. API, argument, missing-required and out-of-enum errors (`--format csv`) use `{ "error": "...", "code": "..." }`; other invalid flag values are rejected by Bunli as `{ "ok": false, "error": { "kind": "validation", "message": "...", ... } }`.
 
 ---
 
@@ -71,7 +71,7 @@ bun run src/cli.ts search [flags]
 | `--radius` | number | `50` | Radius in km from postal code (requires `--postal-code`) |
 | `--work-hours` | string | — | `FullTime` or `PartTime` |
 | `--duration` | string | — | `Permanent` or `Temporary` |
-| `--job-type` | string | — | Announcement type: `Ordinaert`, `Efterloenner`, `Foertidspension` |
+| `--job-type` | string | — | Announcement type: `Ordinaert`, `Hotjob`, `Efterloenner`, `Foertidspension`, `Fleksjob`, `Handicapingenhindring` |
 | `--occupation-area` | string | — | Occupation area identifier, e.g. `10000` |
 | `--occupation-group` | string | — | Occupation group identifier, e.g. `10060` |
 | `--occupation` | string | — | One ESCO occupation: the `conceptUriDa` from `occupations`, or its trailing UUID (sent as `occupations`) |
@@ -354,9 +354,10 @@ All errors are written to **stderr** in JSON format and exit with code `1`:
 { "error": "API request failed: 500 Internal Server Error", "code": "API_ERROR" }
 { "error": "--query is required", "code": "MISSING_REQUIRED" }
 { "error": "--search-string is required", "code": "MISSING_REQUIRED" }
+{ "error": "option --format must be one of json|table|plain, got \"csv\"", "code": "BAD_ARG" }
 ```
 
-Invalid flag values (for example `--per-page 0`) fail Bunli's schema validation before the command runs, in Bunli's own shape:
+Other invalid flag values (for example `--per-page 0`) fail Bunli's schema validation before the command runs, in Bunli's own shape:
 
 ```json
 { "ok": false, "error": { "kind": "validation", "name": "BunliValidationError", "tag": "BunliValidationError", "message": "Invalid option 'per-page': Too small: expected number to be >=1", "command": "occupations", "option": "per-page", "expectedType": "default" } }

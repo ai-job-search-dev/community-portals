@@ -1,6 +1,6 @@
-# Adapted from the discover-clis and cli-checks jobs in ai-job-search-dev/ai-job-search .github/workflows/ci.yml.
+# Adapted from the security-guards, discover-clis and cli-checks jobs in ai-job-search-dev/ai-job-search .github/workflows/ci.yml.
 
-name: CLI checks
+name: CI
 
 on:
   push:
@@ -11,7 +11,31 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  security-guards:
+    # Portals ship CLI code and skill frontmatter that every fork user executes,
+    # so this job fails PRs that add package lifecycle scripts or install config,
+    # widen a skill's allowed-tools beyond its own CLI, or leave a portal folder
+    # without exactly one CODEOWNERS line. Honest limit: a PR can
+    # edit this workflow itself, so these guards catch accidents and casual
+    # attempts, not a determined author - branch protection with required checks
+    # and human review remain the real backstop.
+    name: Security guards (manifests, skill frontmatter)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python tools/security_guards.py
+      - run: python -m unittest discover -s tests -v
+
   discover-clis:
     # The matrix is discovered, not hardcoded, so a contributed portal CLI
     # gets typechecked and tested without anyone editing this workflow.
@@ -36,7 +60,7 @@ jobs:
 
   cli-checks:
     name: CLI checks ${{ matrix.tool }}
-    needs: discover-clis
+    needs: [discover-clis, security-guards]
     if: needs.discover-clis.outputs.tools != '[]'
     runs-on: ubuntu-latest
     strategy:
@@ -69,13 +93,15 @@ jobs:
     # One stable check name for the ruleset to require: the matrix names
     # change with every portal added or removed.
     name: CLI checks
-    needs: [discover-clis, cli-checks]
-    if: always()
+    needs: [discover-clis, security-guards, cli-checks]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - env:
           DISCOVER: ${{ needs.discover-clis.result }}
+          GUARDS: ${{ needs.security-guards.result }}
           CHECKS: ${{ needs.cli-checks.result }}
+          TOOLS: ${{ needs.discover-clis.outputs.tools }}
         run: |
-          echo "discover-clis: $DISCOVER, cli-checks: $CHECKS"
-          [ "$DISCOVER" = success ] && { [ "$CHECKS" = success ] || [ "$CHECKS" = skipped ]; }
+          echo "discover-clis: $DISCOVER, security-guards: $GUARDS, cli-checks: $CHECKS, tools: $TOOLS"
+          [ "$DISCOVER" = success ] && [ "$GUARDS" = success ] && { [ "$CHECKS" = success ] || { [ "$CHECKS" = skipped ] && [ "$TOOLS" = '[]' ]; }; }

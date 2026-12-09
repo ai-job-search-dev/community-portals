@@ -37,7 +37,7 @@ const argv = process.argv.slice(2)
 const invoked = commands.find((c) => (c as { name?: string }).name === argv[0])
 if (invoked) {
   const options =
-    (invoked as { options?: Record<string, { short?: string } | undefined> }).options ?? {}
+    (invoked as { options?: Record<string, { short?: string; repeatable?: boolean; schema?: unknown } | undefined> }).options ?? {}
   const known = new Set([...Object.keys(options), "help", "version"])
   const knownShorts = new Set(
     Object.values(options)
@@ -62,6 +62,32 @@ if (invoked) {
       if (!knownShorts.has(flag)) rejectFlag(`-${flag}`)
     }
   }
+  // A declared option that is not `repeatable` keeps only its last value in
+  // bunli, so `--region A --region B` searched B alone and said nothing.
+  // Count every occurrence in both spellings and refuse a repeat; a
+  // repeatable option (jobbank's `--type 3 --type 6`) is unaffected.
+  const optionName = (token: string): string | undefined => {
+    const flag = token.replace(/^-+/, "").split("=")[0]
+    if (token.startsWith("--")) return options[flag] !== undefined ? flag : undefined
+    return Object.entries(options).find(([, o]) => o?.short === flag)?.[0]
+  }
+  const occurrences = new Map<string, number>()
+  for (const token of argv.slice(1)) {
+    if (token === "--") break
+    if (!token.startsWith("-")) continue
+    const name = optionName(token)
+    if (name === undefined || options[name]?.repeatable) continue
+    occurrences.set(name, (occurrences.get(name) ?? 0) + 1)
+  }
+  for (const [name, count] of occurrences) {
+    if (count > 1) {
+      writeError(
+        `option --${name} is given ${count} times - it takes one value, and keeping only the last would silently drop the others`,
+        "BAD_ARG",
+      )
+      process.exit(1)
+    }
+  }
   // Every declared portal option takes a value; only the built-in help and
   // version flags are switches. Bunli drops a bare known option before schema
   // validation, so an optional filter disappears or a default is used instead.
@@ -69,15 +95,61 @@ if (invoked) {
   for (let i = 1; i < argv.length; i++) {
     const token = argv[i]
     if (token === "--") break
-    if (!token.startsWith("-") || token.includes("=")) continue
+    if (!token.startsWith("-")) continue
+    // `--flag=` (and `--flag=   `) is a value-less option too: bunli keeps the
+    // empty string, the handler tests it for truthiness and drops the filter,
+    // and the search runs unfiltered with exit 0 - the silent-discard this
+    // guard exists to stop. Reject it the same way as a bare `--flag`.
+    if (token.includes("=")) {
+      const [flag, ...rest] = token.split("=")
+      const isKnown = flag.startsWith("--")
+        ? options[flag.slice(2)] !== undefined
+        : Object.values(options).some((o) => o?.short === flag.slice(1))
+      if (isKnown && rest.join("=").trim() === "") {
+        writeError(`option ${flag} requires a value`, "BAD_ARG")
+        process.exit(1)
+      }
+      continue
+    }
     const name = token.replace(/^-+/, "")
     const isOption = token.startsWith("--")
       ? options[name] !== undefined
       : Object.values(options).some((o) => o?.short === name)
     if (!isOption) continue
     const next = argv[i + 1]
-    if (next === undefined || next.startsWith("-")) {
+    // An empty or whitespace-only next token (`--region ''`) is no value either.
+    if (next === undefined || next.startsWith("-") || next.trim() === "") {
       writeError(`option ${token} requires a value`, "BAD_ARG")
+      process.exit(1)
+    }
+  }
+
+  // bunli reports a value outside an enum option (`--format csv`) as
+  // `{"ok":false,"error":{...}}` on stderr - not the `{error, code}` shape
+  // add-portal.md's contract requires and freehire/linkedin emit, so a caller
+  // keyed on `code` sees none. Check enum membership here, in the contract's
+  // shape, for both `--flag value` and `--flag=value`.
+  const enumValues = (schema: unknown): string[] | undefined => {
+    let s = schema as { _def?: { type?: string; innerType?: unknown }; options?: string[] } | undefined
+    while (s?._def && ["default", "optional", "nullable"].includes(s._def.type ?? "")) {
+      s = s._def.innerType as typeof s
+    }
+    return s?._def?.type === "enum" ? s.options : undefined
+  }
+  for (let i = 1; i < argv.length; i++) {
+    const token = argv[i]
+    if (token === "--") break
+    if (!token.startsWith("-")) continue
+    const [flag, ...rest] = token.replace(/^-+/, "").split("=")
+    const name = token.startsWith("--")
+      ? (options[flag] !== undefined ? flag : undefined)
+      : Object.entries(options).find(([, o]) => o?.short === flag)?.[0]
+    if (name === undefined) continue
+    const allowed = enumValues(options[name]?.schema)
+    if (allowed === undefined) continue
+    const value = rest.length > 0 ? rest.join("=") : argv[i + 1]
+    if (value !== undefined && !allowed.includes(value)) {
+      writeError(`option --${name} must be one of ${allowed.join("|")}, got "${value}"`, "BAD_ARG")
       process.exit(1)
     }
   }
