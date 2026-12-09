@@ -248,6 +248,16 @@ describe("search requests", () => {
     expect(JSON.parse(out.stdout).results.map((r: { id: string }) => r.id)).toEqual(["900001"]);
   });
 
+  test("a </main> in a script closed as </script > does not hide the cards either", async () => {
+    const page = searchPage([card({ id: "900001", title: "Dev" })], [ld({ id: 900001, title: "Dev" })]).replace(
+      "</head>",
+      '<script>var tpl = "</main>"</script ></head>',
+    );
+    const { out } = mock([page]);
+    expect(await runSearch(base)).toBe(0);
+    expect(JSON.parse(out.stdout).results.map((r: { id: string }) => r.id)).toEqual(["900001"]);
+  });
+
   test("retries a 429 and then succeeds", async () => {
     const { urls, out } = mock([429, onePage]);
     const code = await runSearch(base);
