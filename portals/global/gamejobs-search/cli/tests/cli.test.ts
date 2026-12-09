@@ -64,10 +64,11 @@ describe("search through the real CLI with a saved response", () => {
     expect(plain.result.stdout).toContain("id: Lead-Unity-Developer-at-Aristocrat-4757")
   })
 
-  test("a 404 search page yields an empty result list, not a crash", async () => {
+  test("a 404 search page is an error, not an empty list", async () => {
     const { result } = await runWithFixture(["search", "-q", "unity"], "search-unity.html", isSearch, 404)
-    expect(result.exitCode).toBe(0)
-    expect(parseJSON<SearchOut>(result).results).toEqual([])
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe("")
+    expect(JSON.parse(result.stderr).code).toBe("SEARCH_FAILED")
   })
 })
 

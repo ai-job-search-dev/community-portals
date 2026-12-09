@@ -54,7 +54,11 @@ GET https://gamejobs.co/<slug>
 ```
 
 The slug is the only working key (`/jobs/<id>` and `/<id>` return 404). An unknown or
-removed slug returns 404. A closed posting can instead stay up with
+removed slug returns 404. A slug in the wrong case gets a 301 to the canonical slug
+(`/lead-unity-developer-at-aristocrat-4757` → `/Lead-Unity-Developer-at-Aristocrat-4757`,
+checked 2026-12-09); the CLI follows that one redirect and refuses any other, never
+letting a request land on another path or host. A 404 on the search page means the board
+changed, so `search` fails with `SEARCH_FAILED` instead of returning an empty list. A closed posting can instead stay up with
 `<p class="flash">This job might no longer be available.</p>` and no JSON-LD (reported in
 the PR #41 review on 2026-12-06; not seen live since). The save form's `data-job-id` is
 still on the page.

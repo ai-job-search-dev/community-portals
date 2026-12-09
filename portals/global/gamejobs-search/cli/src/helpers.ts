@@ -4,9 +4,10 @@
 // rendered description in <div class="job-description">.
 
 // ---------- HTML hygiene ----------
-// Copied verbatim from community-portals'
+// Adapted from community-portals'
 // portals/global/linkedin-search/cli/src/helpers.ts (MIT) so this portal stays
-// self-contained. Only `export` keywords were added. Listing text is third-party
+// self-contained; entity decoding, tag stripping and whitespace handling were
+// hardened since. Listing text is third-party
 // data: visibleHtml drops markup a reader never sees, stripInvisible removes
 // characters a reader never sees, before any output format is produced.
 
@@ -179,8 +180,13 @@ export function writeError(error: string, code: string): void {
   process.stderr.write(JSON.stringify({ error, code }) + "\n")
 }
 
-/** Fetch HTML with exponential backoff on 429/5xx. Returns "" on a 404. */
-export async function htmlFetch(url: string): Promise<string> {
+/**
+ * Fetch HTML with exponential backoff on 429/5xx. Returns "" on a 404. Redirects are
+ * never followed by fetch itself: the board's one known redirect, a posting slug in
+ * the wrong case sent to its canonical slug, is followed once; any other is refused,
+ * so no request can land on another path or host.
+ */
+export async function htmlFetch(url: string, redirected = false): Promise<string> {
   const maxRetries = 6
   let delay = 500
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -190,7 +196,7 @@ export async function htmlFetch(url: string): Promise<string> {
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
       },
-      redirect: "follow",
+      redirect: "manual",
       signal: AbortSignal.timeout(15000),
     })
     if (response.status === 429 || response.status >= 500) {
@@ -203,6 +209,16 @@ export async function htmlFetch(url: string): Promise<string> {
       continue
     }
     if (response.status === 404) return ""
+    if (response.status >= 300 && response.status < 400) {
+      const from = new URL(url)
+      const target = new URL(response.headers.get("location") ?? "", url)
+      const caseOnly =
+        target.origin === from.origin &&
+        target.pathname !== from.pathname &&
+        target.pathname.toLowerCase() === from.pathname.toLowerCase()
+      if (caseOnly && !redirected) return htmlFetch(target.href, true)
+      throw new Error(`Request redirected to ${target.href}, not followed`)
+    }
     if (!response.ok) {
       throw new Error(`Request failed: ${response.status} ${response.statusText}`)
     }

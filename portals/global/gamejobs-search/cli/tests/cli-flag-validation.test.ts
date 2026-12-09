@@ -3,7 +3,7 @@ import { runCLI, type CLIResult } from "./helpers";
 
 function expectError(result: CLIResult, code: string) {
   expect(result.exitCode).toBe(1);
-  expect(result.stdout === "" || code === "NO_COMMAND").toBe(true);
+  expect(result.stdout).toBe("");
   expect(JSON.parse(result.stderr.split("\n").pop() as string).code).toBe(code);
 }
 
@@ -61,9 +61,42 @@ describe("argument handling", () => {
     expectError(await runCLI(["constructor", "--x", "1"]), "BAD_CMD");
   });
 
-  test("no command prints usage and a JSON error", async () => {
-    const result = await runCLI([]);
-    expectError(result, "NO_COMMAND");
+  test("no command is a JSON error only", async () => {
+    expectError(await runCLI([]), "NO_COMMAND");
+  });
+
+  test.each([
+    [["search", "-q", "unity", "-q", "unreal"]],
+    [["search", "--query=unity", "--query", "unreal"]],
+    [["search", "-l", "Remote", "--location", "Canada"]],
+    [["detail", "Some-Job", "--format", "plain", "--format", "json"]],
+  ])("a repeated option is refused, not last-wins: %p", async (args) => {
+    const result = await runCLI(args);
+    expectError(result, "BAD_ARG");
+    expect(JSON.parse(result.stderr).error).toContain("given 2 times");
+  });
+
+  test("a repeat reports its real count", async () => {
+    const result = await runCLI(["search", "-q", "a", "-q", "b", "-q", "c"]);
+    expectError(result, "BAD_ARG");
+    expect(JSON.parse(result.stderr).error).toContain("given 3 times");
+  });
+
+  test("a repeated unknown flag is reported as unknown", async () => {
+    expectError(await runCLI(["search", "--bogus", "1", "--bogus", "2"]), "UNKNOWN_FLAG");
+  });
+
+  test("--_ is an unknown flag, not a way to overwrite the command", async () => {
+    expectError(await runCLI(["search", "--_", "x"]), "UNKNOWN_FLAG");
+  });
+
+  test("an unknown command is reported before a repeated option", async () => {
+    expectError(await runCLI(["foo", "-q", "a", "-q", "b"]), "BAD_CMD");
+  });
+
+  test("--help wins over a repeated option", async () => {
+    const result = await runCLI(["search", "--help", "-q", "a", "-q", "b"]);
+    expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("USAGE");
   });
 });

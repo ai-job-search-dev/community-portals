@@ -55,5 +55,5 @@ bun run test      # network-free: saved fixtures served from a local server
 ```
 
 The output-hygiene helpers at the top of `src/helpers.ts` (`visibleHtml`, `stripInvisible`,
-entity decoding) are copied verbatim from community-portals' `linkedin-search` (MIT). See `../url-reference.md` for the endpoints and the
+entity decoding) are adapted from community-portals' `linkedin-search` (MIT). See `../url-reference.md` for the endpoints and the
 parsing anchors to update if the board changes its markup.

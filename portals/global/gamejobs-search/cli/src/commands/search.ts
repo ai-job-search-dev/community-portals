@@ -43,7 +43,10 @@ function renderTable(cards: JobCard[]): string {
 
 export async function runSearch(opts: SearchOpts): Promise<number> {
   try {
-    const page = parseSearch(await htmlFetch(buildUrl(opts)))
+    const html = await htmlFetch(buildUrl(opts))
+    // A missing search page means the board changed, not "no jobs".
+    if (!html) throw new Error(`${SEARCH_URL} is gone (404); the board may have changed`)
+    const page = parseSearch(html)
     let cards = stripInvisible(page.results)
     // The board's age filter only has 1d/7d/31d windows; narrow to the exact
     // request here. Undated cards are dropped: their age is unknown, so they
