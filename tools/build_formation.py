@@ -13,7 +13,6 @@ Pip is vendored verbatim from ai-job-search-dev/ai-job-search@09f0417d
 import argparse
 import hashlib
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -177,17 +176,25 @@ def build(root: Path) -> int:
                 file=sys.stderr,
             )
         styles.append(wingmen.get(country, UNKNOWN))
-    ranks = max(1, math.ceil(len(styles) / 2))
-    dy, dx = min(43, 132 / ranks), min(120, 330 / ranks)
-    scale = 0.22 if ranks <= 3 else 0.19
+    slots, layer = [], 2
+    while len(slots) < len(styles):
+        offsets = sorted(
+            (j - (layer - 1) / 2 for j in range(layer)), key=lambda o: (abs(o), o)
+        )
+        slots += [(layer, o) for o in offsets]
+        layer += 1
+    depth = max(1, slots[len(styles) - 1][0] - 1) if styles else 1
+    dy, dx = min(80, 240 / depth), min(100, 400 / depth)
+    scale = 0.22 * dy / 80
+    lead_x = PIP_X + 140 * PIP_SCALE
 
     frames = []
     for f in range(len(pip)):
         canvas = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
         for i, style in enumerate(styles):
-            rank, side = i // 2 + 1, 1 if i % 2 else -1
-            x = round(410 - (rank - 1) * dx - 140 * scale)
-            y = round(MID_Y + side * rank * dy - 170 * scale)
+            layer, offset = slots[i]
+            x = round(lead_x - (layer - 1) * dx - 140 * scale)
+            y = round(MID_Y + offset * dy - 170 * scale)
             canvas.alpha_composite(
                 sprite(style, (f + 2 * i + 1) % len(pip), scale), (x, y)
             )
