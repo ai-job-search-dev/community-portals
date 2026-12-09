@@ -37,8 +37,8 @@ export async function runWithFixtures(
   args: string[],
   routes: Record<string, string | number | { redirect: string }>,
 ): Promise<{ result: CLIResult; requests: URL[] }> {
-  // fetch follows redirects itself, past the preload's check, so a redirect target
-  // must resolve to a path on this same server.
+  // A redirect target must resolve to a path on this same server, so a test can
+  // never point the CLI at another host.
   const base = "http://fixture.invalid";
   for (const route of Object.values(routes)) {
     if (typeof route === "object" && new URL(route.redirect, base).origin !== base) {

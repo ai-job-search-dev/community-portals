@@ -6,9 +6,10 @@
 // /goto/<slug> (the apply redirect) is disallowed by robots.txt and never fetched.
 
 // ---------- HTML hygiene ----------
-// Copied verbatim from community-portals'
+// Adapted from community-portals'
 // portals/global/linkedin-search/cli/src/helpers.ts (MIT) so this portal stays
-// self-contained. Only `export` keywords were added. Listing text is third-party
+// self-contained; entity decoding, tag stripping and whitespace handling were
+// hardened since. Listing text is third-party
 // data: visibleHtml drops markup a reader never sees, stripInvisible removes
 // characters a reader never sees, before any output format is produced.
 
@@ -201,9 +202,9 @@ export function writeError(error: string, code: string): void {
 }
 
 /**
- * Fetch text with exponential backoff on 429/5xx. Returns "" on a 404, and when a request
- * for any other page is redirected to the home page, which is how the board answers for a
- * posting that no longer exists.
+ * Fetch text with exponential backoff on 429/5xx. Returns "" on a 404, and on a redirect to
+ * the home page, which is how the board answers for a page that no longer exists. Any other
+ * redirect is refused, never followed, so no request can land on /goto/ or another host.
  */
 export async function textFetch(url: string): Promise<string> {
   const maxRetries = 6
@@ -215,7 +216,7 @@ export async function textFetch(url: string): Promise<string> {
         Accept: "text/html,application/xhtml+xml,application/rss+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
       },
-      redirect: "follow",
+      redirect: "manual",
       signal: AbortSignal.timeout(15000),
     })
     if (response.status === 429 || response.status >= 500) {
@@ -228,7 +229,11 @@ export async function textFetch(url: string): Promise<string> {
       continue
     }
     if (response.status === 404) return ""
-    if (response.redirected && new URL(response.url).pathname === "/" && new URL(url).pathname !== "/") return ""
+    if (response.status >= 300 && response.status < 400) {
+      const target = new URL(response.headers.get("location") ?? "", url)
+      if (target.origin === BASE_URL && target.pathname === "/") return ""
+      throw new Error(`Request redirected to ${target.href}, not followed`)
+    }
     if (!response.ok) {
       throw new Error(`Request failed: ${response.status} ${response.statusText}`)
     }

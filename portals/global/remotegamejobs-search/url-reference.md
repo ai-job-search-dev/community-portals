@@ -34,6 +34,13 @@ Categories: `art-and-animation`, `business-analysis`, `community-management`, `d
 `music-sound-design`, `production`, `programming`, `quality-assurance`, `sales-marketing`,
 `voice-acting`, `writing`. Same card markup as search.
 
+An unknown category path redirects to the home page, like an unknown posting. A 404 or that
+redirect on the search page or a category page means the board changed, so `search` fails
+with `SEARCH_FAILED` instead of returning an empty list. On the feed it is a feed failure:
+without `--jobage` the search still succeeds with null dates and a `FEED_UNAVAILABLE`
+warning; with `--jobage` it fails. No redirect is ever followed: the CLI reads a redirect to
+the home page as "gone" and refuses any other.
+
 ### Card anchors (search and category pages)
 
 One `<a title="<Company> is hiring <Role> (Remote Job)" class="card" data-turbo-frame="_top" href="https://remotegamejobs.com/jobs/<slug>">` per posting

@@ -59,9 +59,25 @@ describe("search through the real CLI with saved responses", () => {
     expect(requests.map((r) => r.pathname)).toEqual(["/search"])
   })
 
-  test("a 404 search page is an empty list too (documented 404 behaviour)", async () => {
-    const { result } = await runWithFixtures(["search", "-q", "zzz"], { "/search": 404 })
-    expect(parseJSON<SearchOut>(result).results).toEqual([])
+  test.each([
+    ["a 404 search page", ["search", "-q", "zzz"], { "/search": 404 }],
+    ["a 404 category page", ["search", "-c", "programming"], { "/remote-game-programming-jobs": 404 }],
+    ["a category page redirected to the home page", ["search", "-c", "programming"], { "/remote-game-programming-jobs": { redirect: "/" } }],
+  ] as const)("%s is an error, not an empty list", async (_, args, routes) => {
+    const { result } = await runWithFixtures([...args], routes)
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe("")
+    expect(JSON.parse(result.stderr).code).toBe("SEARCH_FAILED")
+  })
+
+  test("a missing feed is reported like a failing one", async () => {
+    const routes = { "/search": "search-unity.html", "/feed.rss": 404 }
+    const { result } = await runWithFixtures(["search", "-q", "unity"], routes)
+    expect(JSON.parse(result.stderr)).toMatchObject({ code: "FEED_UNAVAILABLE", warning: expect.any(String) })
+    expect(JSON.parse(result.stderr).error).toBeUndefined()
+    const strict = await runWithFixtures(["search", "-q", "unity", "--jobage", "14"], routes)
+    expect(strict.result.exitCode).toBe(1)
+    expect(JSON.parse(strict.result.stderr).code).toBe("SEARCH_FAILED")
   })
 
   test("a failing feed leaves dates null without --jobage, and fails the search with it", async () => {
@@ -71,7 +87,8 @@ describe("search through the real CLI with saved responses", () => {
     expect(out.results.length).toBe(3)
     expect(out.results.every((r) => r.date === null)).toBe(true)
     expect(out.meta.feedError).toContain("403")
-    expect(JSON.parse(result.stderr).code).toBe("FEED_UNAVAILABLE")
+    expect(JSON.parse(result.stderr)).toMatchObject({ code: "FEED_UNAVAILABLE", warning: expect.any(String) })
+    expect(JSON.parse(result.stderr).error).toBeUndefined()
     const strict = await runWithFixtures(["search", "-q", "unity", "--jobage", "14"], routes)
     expect(strict.result.exitCode).toBe(1)
     expect(JSON.parse(strict.result.stderr).code).toBe("SEARCH_FAILED")
@@ -110,6 +127,16 @@ describe("detail through the real CLI with saved responses", () => {
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toBe("")
     expect(JSON.parse(result.stderr).code).toBe("NOT_FOUND")
+  })
+
+  test("a redirect anywhere but the home page is refused, never followed", async () => {
+    const { result, requests } = await runWithFixtures(["detail", "some-job"], {
+      "/jobs/some-job": { redirect: "/goto/some-job" },
+      "/goto/some-job": "detail-skymap.html",
+    })
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe("")
+    expect(requests.map((r) => r.pathname)).toEqual(["/jobs/some-job"])
   })
 
   test("a removed posting the board redirects to the home page is NOT_FOUND, not the home page", async () => {

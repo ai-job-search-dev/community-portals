@@ -8,7 +8,7 @@ User-Agent:
 - `category-programming.html` - derived from `search-unity.html` for the intersection test:
   its first card plus one invented card (`Example Studio`, not a real posting) that the
   search page lacks.
-- `search-empty.html` - derived from `search-unity.html` with every card removed (a real
+- `search-empty.html` - hand-written: the heading and an empty `div.list` of `search-unity.html` (the
   "no matches" page shape).
 - `feed.rss` - `GET /feed.rss`: the channel header and two items, one matching a card above;
   the long item description is cut to its first ~300 characters.
