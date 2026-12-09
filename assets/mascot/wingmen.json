@@ -1,14 +1,38 @@
 {
+  "ch": {
+    "body": "#da291c",
+    "wing": "#ffffff",
+    "flag": ["ooooooo", "orrwrro", "orwwwro", "orrwrro", "ooooooo"],
+    "colors": {"r": "#da291c"}
+  },
+  "de": {
+    "body": "#ffcc00",
+    "wing": "#dd0000",
+    "flag": ["ooooooo", "okkkkko", "orrrrro", "oyyyyyo", "ooooooo"],
+    "colors": {"k": "#000000", "r": "#dd0000", "y": "#ffcc00"}
+  },
   "dk": {
     "body": "#c8102e",
     "wing": "#8e0c20",
     "flag": ["ooooooo", "orwrrro", "owwwwwo", "orwrrro", "ooooooo"],
     "colors": {"r": "#c8102e"}
   },
+  "fi": {
+    "body": "#ffffff",
+    "wing": "#002f6c",
+    "flag": ["ooooooo", "owbwwwo", "obbbbbo", "owbwwwo", "ooooooo"],
+    "colors": {"b": "#002f6c"}
+  },
   "pl": {
     "body": "#f2f2f2",
     "wing": "#dc143c",
     "flag": ["ooooooo", "owwwwwo", "owwwwwo", "orrrrro", "ooooooo"],
     "colors": {"r": "#dc143c"}
+  },
+  "tr": {
+    "body": "#e30a17",
+    "wing": "#ffffff",
+    "flag": ["ooooooo", "owwrrro", "owrrwro", "owwrrro", "ooooooo"],
+    "colors": {"r": "#e30a17"}
   }
 }
