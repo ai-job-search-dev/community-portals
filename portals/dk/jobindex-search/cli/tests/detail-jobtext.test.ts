@@ -9,8 +9,8 @@ import { parseDetailPage } from "../src/commands/detail";
 // text of the whole page - site navigation first, cookie-consent buttons last
 // (10,142 chars for h1704469, about twice the ad). Trimmed from the live
 // h1704469 page captured 2026-11-08; the contact-person card is left out. The
-// header icons carry their label as an <svg><title> since at least 2026-12-08
-// (they used aria-label before), so the fixture uses the live form.
+// header icons carry their label as an <svg><title> on the 2026-12-08 pages
+// (the original capture had aria-label), so the fixture uses the live form.
 
 const JOBTEXT_PAGE = `<!DOCTYPE html>
 <html lang="da">
@@ -104,7 +104,7 @@ const JOBTEXT_PAGE_NO_CARD = JOBTEXT_PAGE
 
 const URL = "https://www.jobindex.dk/jobannonce/h1704469";
 
-describe("parseDetailPage - jobtext-jobad layout (live 2026-11-08)", () => {
+describe("parseDetailPage - jobtext-jobad layout", () => {
   test("reads company, location, type and hours from the header and sidebar", () => {
     const d = parseDetailPage(JOBTEXT_PAGE, URL, "h1704469");
     expect(d.title).toBe("Intern NAV/BC-udvikler – få indflydelse på ERP-platformen tæt på forretningen");
@@ -186,5 +186,33 @@ describe("parseDetailPage - jobtext-jobad layout (live 2026-11-08)", () => {
     );
     const d = parseDetailPage(page, URL, "h1704469");
     expect(d.company).toBe("GASA GROUP Denmark A/S");
+  });
+
+  test("an unclosed last <dd> does not run on into the next card", () => {
+    const page = JOBTEXT_PAGE.replace(
+      /Fuldtid<\/dd>(\s*<\/dl>\s*<\/div>)/,
+      'Fuldtid$1<div class="jobtext-sidebar-card"><h3>Ansøgning</h3><dl><dt class="jobtext-sidebar-card__dt">Kontakt:</dt><dd class="jobtext-sidebar-card__dd">Jens</dd></dl></div>',
+    );
+    const d = parseDetailPage(page, URL, "h1704469");
+    expect(d.hours).toBe("Fuldtid");
+  });
+
+  test("an unclosed company card name does not close on a shorter tag", () => {
+    const page = JOBTEXT_PAGE.replace(
+      /<a class="vp-card__name"[^>]*>([^<]*)<\/a>/,
+      '<span class="vp-card__name">$1<a href="/virksomhed/1089">Se alle job</a><s>x</s>',
+    );
+    const d = parseDetailPage(page, URL, "h1704469");
+    expect(d.company).toBe("GASA GROUP Denmark A/S");
+  });
+
+  test("many unclosed header icons parse in linear time", () => {
+    const page = JOBTEXT_PAGE.replace(
+      '<div class="jobtext-jobad__metadata">',
+      '<div class="jobtext-jobad__metadata">' + '<div class="jobtext-jobad__metadata-item"><svg class="a"><use></use> '.repeat(5000),
+    );
+    const start = performance.now();
+    parseDetailPage(page, URL, "h1704469");
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

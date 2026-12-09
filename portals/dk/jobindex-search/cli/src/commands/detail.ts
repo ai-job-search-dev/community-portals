@@ -165,7 +165,7 @@ function fragmentText(fragment: string | null | undefined): string | null {
 function jobtextMeta(html: string, label: string): string | null {
   const m = html.match(
     new RegExp(
-      `class="jobtext-jobad__metadata-item">\\s*<svg\\b(?:(?!</svg>)[\\s\\S])*?(?:aria-label="${label}:"|<title>${label}:</title>)[\\s\\S]*?</svg>([\\s\\S]*?)</div>`,
+      `class="jobtext-jobad__metadata-item">\\s*<svg\\b[^>]*?(?:aria-label="${label}:"[^>]*>|>\\s*<title>${label}:</title>)[\\s\\S]*?</svg>([\\s\\S]*?)</div>`,
       "i",
     ),
   )
@@ -175,8 +175,9 @@ function jobtextMeta(html: string, label: string): string | null {
 /** The raw `<dd>` markup of a jobtext sidebar fact whose `<dt>` is one of `labels`. */
 function jobtextFact(html: string, labels: string[]): string | null {
   for (const m of html.matchAll(
-    // An unclosed <dd> ends at the next <dt>, so it never swallows the next fact.
-    /class="jobtext-sidebar-card__dt">([^<]*)<\/dt>\s*<dd class="jobtext-sidebar-card__dd">([\s\S]*?)(?:<\/dd>|(?=<dt))/gi,
+    // An unclosed <dd> ends at the next <dt> or the end of its <dl>, so it
+    // never swallows the next fact or card.
+    /class="jobtext-sidebar-card__dt">([^<]*)<\/dt>\s*<dd class="jobtext-sidebar-card__dd">([\s\S]*?)(?:<\/dd>|(?=<dt|<\/dl>))/gi,
   )) {
     if (labels.includes(decodeHtmlEntities(m[1]).trim().replace(/:$/, ""))) return m[2]
   }
@@ -188,7 +189,8 @@ function jobtextFact(html: string, labels: string[]): string | null {
  *
  * - the `jobtext-jobad` layout (verified live 2026-11-08 and 2026-12-08;
  *   employer-branded templates still take the passthrough path):
- *   company and location as header metadata items, employment facts and dates
+ *   company in a sidebar card (the header metadata item is the fallback),
+ *   location as a header metadata item, employment facts and dates
  *   in sidebar `<dt>`/`<dd>` cards, and the ad itself in one
  *   `jobtext-jobad__body` section - the only part read as the description, so
  *   site navigation and the cookie banner never become posting text;
@@ -222,9 +224,12 @@ export function parseDetailPage(html: string, url: string, id: string): DetailRe
   if (isJobtext) {
     // The sidebar company card names the employer itself; the header item can
     // read "Jobindex søger for <employer>" on recruitment ads, so it is the
-    // fallback for ads without a card. The card name closes on its own tag,
-    // so a name that is not a link never runs on into a later </a>.
-    const card = visible.match(/<(\w+)[^>]*class="vp-card__name"[^>]*>([\s\S]*?)<\/\1>/i)
+    // fallback for ads without a card. The card name closes on its own tag and
+    // never crosses a <div>, so a malformed name falls back instead of running
+    // on into the rest of the sidebar.
+    const card = visible.match(
+      /<([a-z][a-z0-9]*)(?=[\s>])[^>]*class="vp-card__name"[^>]*>((?:(?!<\/?div\b)[\s\S]){0,300}?)<\/\1>/i,
+    )
     company =
       fragmentText(card?.[2]) ??
       (jobtextMeta(visible, "Virksomhed")?.replace(/^Jobindex\s+søger\s+for\s+/i, "") || null)
