@@ -8,7 +8,9 @@ import { parseDetailPage } from "../src/commands/detail";
 // employmentType and hours came back null and `description` was the visible
 // text of the whole page - site navigation first, cookie-consent buttons last
 // (10,142 chars for h1704469, about twice the ad). Trimmed from the live
-// h1704469 page captured 2026-11-08; the contact-person card is left out.
+// h1704469 page captured 2026-11-08; the contact-person card is left out. The
+// header icons carry their label as an <svg><title> since at least 2026-12-08
+// (they used aria-label before), so the fixture uses the live form.
 
 const JOBTEXT_PAGE = `<!DOCTYPE html>
 <html lang="da">
@@ -31,11 +33,11 @@ const JOBTEXT_PAGE = `<!DOCTYPE html>
                         <h1 class="h2">Intern NAV/BC-udvikler – få indflydelse på ERP-platformen tæt på forretningen</h1>
                             <div class="jobtext-jobad__metadata">
                                     <div class="jobtext-jobad__metadata-item">
-                                        <svg aria-label="Virksomhed:" class="svg-icon svg-icon--xs"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#svg-company"></use></svg>
+                                        <svg class="svg-icon svg-icon--xs"><title>Virksomhed:</title><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#svg-company"></use></svg>
                                         Jobindex søger for GASA GROUP Denmark A/S
                                     </div>
                                     <div class="jobtext-jobad__metadata-item">
-                                        <svg aria-label="Lokation:" class="svg-icon svg-icon--xs"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#svg-geolocation"></use></svg>
+                                        <svg class="svg-icon svg-icon--xs"><title>Lokation:</title><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#svg-geolocation"></use></svg>
                                         Odense SV
                                     </div>
                             </div>
@@ -91,9 +93,9 @@ const JOBTEXT_PAGE = `<!DOCTYPE html>
 </body>
 </html>`;
 
-// The r-ad shape: no company card in the sidebar (the header metadata item is
-// the only company source), "Ansættelsesform" instead of "Ansættelsestype",
-// and a deadline with no machine-readable date.
+// No company card in the sidebar (the header metadata item is the only
+// company source), "Ansættelsesform" instead of "Ansættelsestype", and a
+// deadline with no machine-readable date.
 const JOBTEXT_PAGE_NO_CARD = JOBTEXT_PAGE
   .replace(/<div class="vp-card d-print-none">[\s\S]*?<\/div>\n/, "")
   .replace("Jobindex søger for GASA GROUP Denmark A/S", "TS STILLADSMONTAGE A/S")
@@ -156,5 +158,33 @@ describe("parseDetailPage - jobtext-jobad layout (live 2026-11-08)", () => {
     const d = parseDetailPage(page, URL, "h1704469");
     expect(d.employmentType).toBe("Fastansættelse");
     expect(d.deadline).toBe("2026-11-19");
+  });
+
+  test("reads header items labelled with aria-label too", () => {
+    const page = JOBTEXT_PAGE
+      .replace(/<svg class="svg-icon svg-icon--xs"><title>(\w+:)<\/title>/g, '<svg aria-label="$1" class="svg-icon svg-icon--xs">')
+      .replace(/<div class="vp-card d-print-none">[\s\S]*?<\/div>\n/, "");
+    const d = parseDetailPage(page, URL, "h1704469");
+    expect(d.location).toBe("Odense SV");
+    expect(d.company).toBe("GASA GROUP Denmark A/S");
+  });
+
+  test("an unclosed <dd> does not swallow the next sidebar fact", () => {
+    const page = JOBTEXT_PAGE.replace(
+      '<dd class="jobtext-sidebar-card__dd">Fastansættelse</dd>',
+      '<dd class="jobtext-sidebar-card__dd">Fastansættelse',
+    );
+    const d = parseDetailPage(page, URL, "h1704469");
+    expect(d.employmentType).toBe("Fastansættelse");
+    expect(d.hours).toBe("Fuldtid");
+  });
+
+  test("reads a company card whose name is not a link", () => {
+    const page = JOBTEXT_PAGE.replace(
+      /<a class="vp-card__name"[^>]*>([^<]*)<\/a>/,
+      '<div class="vp-card__name">$1</div><a href="/virksomhed/1089">Se alle job</a>',
+    );
+    const d = parseDetailPage(page, URL, "h1704469");
+    expect(d.company).toBe("GASA GROUP Denmark A/S");
   });
 });

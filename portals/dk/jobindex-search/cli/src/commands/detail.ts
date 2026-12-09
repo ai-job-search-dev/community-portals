@@ -161,11 +161,11 @@ function fragmentText(fragment: string | null | undefined): string | null {
   return decodeHtmlEntities(stripTags(fragment)).replace(/\s+/g, " ").trim() || null
 }
 
-/** A `jobtext-jobad__metadata-item` value, keyed by its icon's aria-label ("Virksomhed", "Lokation"). */
+/** A `jobtext-jobad__metadata-item` value, keyed by its icon's label ("Virksomhed", "Lokation"): an `aria-label` or, live since 2026-12, an `<svg><title>`. */
 function jobtextMeta(html: string, label: string): string | null {
   const m = html.match(
     new RegExp(
-      `class="jobtext-jobad__metadata-item">\\s*<svg[^>]*aria-label="${label}:"[^>]*>[\\s\\S]*?</svg>([\\s\\S]*?)</div>`,
+      `class="jobtext-jobad__metadata-item">\\s*<svg\\b(?:(?!</svg>)[\\s\\S])*?(?:aria-label="${label}:"|<title>${label}:</title>)[\\s\\S]*?</svg>([\\s\\S]*?)</div>`,
       "i",
     ),
   )
@@ -175,7 +175,8 @@ function jobtextMeta(html: string, label: string): string | null {
 /** The raw `<dd>` markup of a jobtext sidebar fact whose `<dt>` is one of `labels`. */
 function jobtextFact(html: string, labels: string[]): string | null {
   for (const m of html.matchAll(
-    /class="jobtext-sidebar-card__dt">([^<]*)<\/dt>\s*<dd class="jobtext-sidebar-card__dd">([\s\S]*?)<\/dd>/gi,
+    // An unclosed <dd> ends at the next <dt>, so it never swallows the next fact.
+    /class="jobtext-sidebar-card__dt">([^<]*)<\/dt>\s*<dd class="jobtext-sidebar-card__dd">([\s\S]*?)(?:<\/dd>|(?=<dt))/gi,
   )) {
     if (labels.includes(decodeHtmlEntities(m[1]).trim().replace(/:$/, ""))) return m[2]
   }
@@ -185,7 +186,8 @@ function jobtextFact(html: string, labels: string[]): string | null {
 /**
  * Parse a live detail page. Jobindex serves three shapes:
  *
- * - the `jobtext-jobad` layout (verified live 2026-11-08, every ad fetched):
+ * - the `jobtext-jobad` layout (verified live 2026-11-08 and 2026-12-08;
+ *   employer-branded templates still take the passthrough path):
  *   company and location as header metadata items, employment facts and dates
  *   in sidebar `<dt>`/`<dd>` cards, and the ad itself in one
  *   `jobtext-jobad__body` section - the only part read as the description, so
@@ -215,20 +217,21 @@ export function parseDetailPage(html: string, url: string, id: string): DetailRe
     throw new Error("Failed to parse job listing HTML")
   }
 
-  // Company: only the native shape carries one - as the <title> prefix,
-  // "VELLIV - Udvikler til Camunda/AWS". Require the suffix to be the job
-  // title so an unrelated <title> never becomes a company name.
   const visible = visibleHtml(html)
   let company: string | null = null
   if (isJobtext) {
     // The sidebar company card names the employer itself; the header item can
     // read "Jobindex søger for <employer>" on recruitment ads, so it is the
-    // fallback for ads without a card.
-    const card = visible.match(/class="vp-card__name"[^>]*>([\s\S]*?)<\/a>/i)
+    // fallback for ads without a card. The card name closes on its own tag,
+    // so a name that is not a link never runs on into a later </a>.
+    const card = visible.match(/<(\w+)[^>]*class="vp-card__name"[^>]*>([\s\S]*?)<\/\1>/i)
     company =
-      fragmentText(card?.[1]) ??
+      fragmentText(card?.[2]) ??
       (jobtextMeta(visible, "Virksomhed")?.replace(/^Jobindex\s+søger\s+for\s+/i, "") || null)
   } else if (isNative) {
+    // The native shape carries the company as the <title> prefix,
+    // "VELLIV - Udvikler til Camunda/AWS". Require the suffix to be the job
+    // title so an unrelated <title> never becomes a company name.
     const titleTag = html.match(/<title>([\s\S]*?)<\/title>/i)
     const pageTitle = titleTag ? decodeHtmlEntities(titleTag[1]).replace(/\s+/g, " ").trim() : ""
     if (pageTitle.endsWith(` - ${title}`)) {

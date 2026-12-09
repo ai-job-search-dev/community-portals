@@ -173,7 +173,8 @@ bun run src/cli.ts detail h1647303 --format plain
 **Field notes:**
 
 Jobindex serves detail pages in three shapes, and field availability differs:
-the current **`jobtext-jobad`** layout (every ad checked on 2026-11-08) carries
+the current **`jobtext-jobad`** layout (5 of 7 ads checked on 2026-12-08; the
+other two were employer-branded templates, read as passthrough) carries
 the company in a sidebar card (the header's "Virksomhed" item is the fallback),
 location in the header, employment type, hours and the deadline in the sidebar
 cards, and the ad text in a body section (read as `description`, so site
