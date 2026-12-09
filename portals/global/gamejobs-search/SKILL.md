@@ -103,5 +103,5 @@ with exit code `1`.
 - A card can list several places (e.g. `Remote · Turkey, TX`); they are joined with ` · `.
 - A removed posting returns 404, which `detail` reports as `NOT_FOUND`. A closed posting can also stay up under the notice "This job might no longer be available." with no structured data: `detail` then reports `isActive: false`, takes `jobId` from the page, and leaves `employmentType`, `deadline` and the exact posting date `null`. A future `deadline` is the board's `validThrough`, often months out, so treat it as an upper bound, not an application deadline.
 - The CLI retries 429/5xx with exponential backoff and jitter.
-- A 404 on the search page is a `SEARCH_FAILED` error, not an empty list: it means the board changed. The CLI follows only the board's redirect from a wrong-case slug to the canonical one and refuses any other redirect.
-- Each option takes one value; giving it twice (`-q unity -q unreal`) is a `BAD_ARG` error rather than keeping only the last.
+- A 404 or an empty search page is a `SEARCH_FAILED` error, not an empty list: it means the board changed. The CLI follows only the board's redirect from a wrong-case slug to the canonical one and refuses any other redirect.
+- Each value-taking option accepts one value; giving it twice (`-q unity -q unreal`) is a `BAD_ARG` error rather than keeping only the last.

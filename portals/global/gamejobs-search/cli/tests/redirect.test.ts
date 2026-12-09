@@ -56,9 +56,18 @@ describe("htmlFetch redirects", () => {
     ["another host", "https://evil.example/some-job-1"],
     ["the same path on another host", "https://www.gamejobs.co/Some-Job-1"],
     ["plain http", "http://gamejobs.co/Some-Job-1"],
+    ["the same path with another query", "https://gamejobs.co/Some-Job-1?q=other"],
   ])("refuses a redirect to %s", async (_name, location) => {
     const seen = stubFetch({ "https://gamejobs.co/some-job-1": moved(location) })
     await expect(htmlFetch("https://gamejobs.co/some-job-1")).rejects.toThrow("not followed")
+    expect(seen.urls).toHaveLength(1)
+  })
+
+  test("a case-only redirect keeps the request's query", async () => {
+    const seen = stubFetch({
+      "https://gamejobs.co/SEARCH?q=unity": moved("/search?q=unreal"),
+    })
+    await expect(htmlFetch("https://gamejobs.co/SEARCH?q=unity")).rejects.toThrow("not followed")
     expect(seen.urls).toHaveLength(1)
   })
 

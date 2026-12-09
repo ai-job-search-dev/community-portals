@@ -183,7 +183,7 @@ export function writeError(error: string, code: string): void {
 /**
  * Fetch HTML with exponential backoff on 429/5xx. Returns "" on a 404. Redirects are
  * never followed by fetch itself: the board's one known redirect, a posting slug in
- * the wrong case sent to its canonical slug, is followed once; any other is refused,
+ * the wrong case sent to its canonical slug (same query), is followed once; any other is refused,
  * so no request can land on another path or host.
  */
 export async function htmlFetch(url: string, redirected = false): Promise<string> {
@@ -215,7 +215,8 @@ export async function htmlFetch(url: string, redirected = false): Promise<string
       const caseOnly =
         target.origin === from.origin &&
         target.pathname !== from.pathname &&
-        target.pathname.toLowerCase() === from.pathname.toLowerCase()
+        target.pathname.toLowerCase() === from.pathname.toLowerCase() &&
+        target.search === from.search
       if (caseOnly && !redirected) return htmlFetch(target.href, true)
       throw new Error(`Request redirected to ${target.href}, not followed`)
     }
