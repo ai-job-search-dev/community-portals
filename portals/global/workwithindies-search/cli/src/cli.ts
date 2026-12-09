@@ -31,11 +31,18 @@ function isQueryValue(key: string, token: string): boolean {
   return !Object.values(KNOWN_FLAGS).some((set) => set.has(name))
 }
 
-function parseFlags(argv: string[]): Flags {
+function parseFlags(argv: string[]): { flags: Flags; counts: Map<string, number> } {
   // No prototype: a user-supplied key like "__proto__" becomes an own property,
   // so the unknown-flag check sees it.
   const flags = Object.create(null) as Flags
   flags._ = []
+  // Every flag given, with how often: the unknown-flag and repeat checks read
+  // this, so `--_` cannot overwrite the positional list and still pass.
+  const counts = new Map<string, number>()
+  const set = (key: string, value: string | boolean) => {
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+    if (key !== "_") flags[key] = value
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a.startsWith("-") && a.length > 1) {
@@ -43,22 +50,22 @@ function parseFlags(argv: string[]): Flags {
       const raw = (eq > 0 ? a.slice(0, eq) : a).replace(/^-+/, "")
       const key = Object.hasOwn(ALIAS, raw) ? ALIAS[raw] : raw
       if (eq > 0) {
-        flags[key] = a.slice(eq + 1)
+        set(key, a.slice(eq + 1))
         continue
       }
       const next = argv[i + 1]
       const isValue = !next?.startsWith("-") || /^-\d/.test(next) || isQueryValue(key, next)
       if (BOOLEAN_FLAGS.has(key) || next === undefined || !isValue) {
-        flags[key] = true
+        set(key, true)
       } else {
-        flags[key] = next
+        set(key, next)
         i++
       }
     } else {
       ;(flags._ as string[]).push(a)
     }
   }
-  return flags
+  return { flags, counts }
 }
 
 const HELP = `workwithindies-cli — search indie game studio jobs in Work With Indies' RSS feed (mostly remote)
@@ -114,26 +121,30 @@ function wholeNumber(name: string, raw: string | boolean | string[]): number | n
 }
 
 async function main(): Promise<number> {
-  const flags = parseFlags(process.argv.slice(2))
+  const { flags, counts } = parseFlags(process.argv.slice(2))
   const cmd = (flags._ as string[])[0]
 
-  if (!cmd || flags.help || flags.h) {
+  if (flags.help || flags.h) {
     process.stdout.write(HELP)
-    // An explicit --help is a success; only a bare invocation is an error.
-    if (cmd || flags.help || flags.h) return 0
-    return badArg("no command given - use search or detail; see the usage above", "NO_COMMAND")
+    return 0
   }
+  if (!cmd) return badArg("no command given - use search or detail; run with --help for usage", "NO_COMMAND")
 
   // Reject unknown flags instead of silently discarding them: a discarded
   // filter changes what the search returns with no error.
   const known = Object.hasOwn(KNOWN_FLAGS, cmd) ? KNOWN_FLAGS[cmd] : undefined
   if (known) {
-    for (const key of Object.keys(flags)) {
-      if (key === "_" || known.has(key)) continue
+    for (const key of counts.keys()) {
+      if (known.has(key)) continue
       return badArg(
         `unknown flag --${key} for '${cmd}' - flags are never silently ignored, because a discarded filter changes what the search returns; see --help for the supported flags`,
         "UNKNOWN_FLAG",
       )
+    }
+    for (const [key, n] of counts) {
+      if (n > 1 && !BOOLEAN_FLAGS.has(key)) {
+        return badArg(`option --${key} is given ${n} times - it takes one value, and keeping only the last would silently drop the others`)
+      }
     }
   }
   // Leftover words are rejected too: `search unity` (no -q) or an unquoted

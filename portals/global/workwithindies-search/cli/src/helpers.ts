@@ -9,9 +9,10 @@
 // filtering happens client-side over the feed.
 
 // ---------- HTML hygiene ----------
-// Copied verbatim from community-portals'
+// Adapted from community-portals'
 // portals/global/linkedin-search/cli/src/helpers.ts (MIT) so this portal stays
-// self-contained. Only `export` keywords were added. Listing text is third-party
+// self-contained; entity decoding, tag stripping and whitespace handling were
+// hardened since. Listing text is third-party
 // data: visibleHtml drops markup a reader never sees, stripInvisible removes
 // characters a reader never sees, before any output format is produced.
 
@@ -199,11 +200,14 @@ export function writeError(error: string, code: string): void {
   process.stderr.write(JSON.stringify({ error, code }) + "\n")
 }
 
-/** Fetch text with exponential backoff on 429/5xx. Returns "" on a 404. */
+/**
+ * Fetch text with exponential backoff on 429/5xx. Returns "" on a 404. Redirects are
+ * refused, never followed: the CLI reads only the feed, which answers directly, so a
+ * redirect means the feed moved and no request may land on an HTML page or another host.
+ */
 export async function textFetch(url: string): Promise<string> {
   const maxRetries = 6
   let delay = 500
-  let redirects = 0
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const response = await fetch(url, {
       headers: {
@@ -211,20 +215,13 @@ export async function textFetch(url: string): Promise<string> {
         Accept: "application/rss+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
       },
-      // Redirects are followed by hand, and only on the board's own host, so the
-      // feed-only CLI can never be sent to another site.
       redirect: "manual",
       signal: AbortSignal.timeout(15000),
     })
     if (response.status >= 300 && response.status < 400) {
       const next = response.headers.get("location")
-      const target = next ? new URL(next, url) : null
-      if (!target || target.hostname !== new URL(BASE_URL).hostname || ++redirects > 5) {
-        throw new Error(`Refusing redirect from ${url} to ${next ?? "(no location)"}`)
-      }
-      url = target.href
-      attempt--
-      continue
+      const target = next ? new URL(next, url).href : "(no location)"
+      throw new Error(`Request redirected from ${url} to ${target}, not followed`)
     }
     if (response.status === 429 || response.status >= 500) {
       if (attempt === maxRetries) {

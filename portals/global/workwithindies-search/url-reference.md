@@ -19,7 +19,9 @@ Recorded 2026-11-16. The site is built on Webflow.
 GET https://www.workwithindies.com/careers/rss.xml
 ```
 
-RSS 2.0, the 100 newest postings, newest first. No query parameters, no paging.
+RSS 2.0, the 100 newest postings, newest first. No query parameters, no paging. The feed
+answers 200 directly (checked 2026-12-09); the CLI follows no redirect, so a moved feed is
+an error instead of a request to an HTML page or another host.
 
 Per `<item>`:
 

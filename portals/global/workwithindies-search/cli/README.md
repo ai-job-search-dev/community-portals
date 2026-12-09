@@ -55,5 +55,5 @@ bun run test      # network-free: a saved feed served from a local server
 ```
 
 The HTML hygiene helpers at the top of `src/helpers.ts` (`visibleHtml`, `stripInvisible`,
-entity decoding) are copied verbatim from community-portals' `linkedin-search` (MIT). See `../url-reference.md` for the feed format and the access
+entity decoding) are adapted from community-portals' `linkedin-search` (MIT). See `../url-reference.md` for the feed format and the access
 rules.

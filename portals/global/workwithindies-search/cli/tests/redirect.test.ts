@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { textFetch } from "../src/helpers";
 
-// The CLI reads only the board's feed, so a redirect may never take it to
-// another host.
+// The CLI reads only the board's feed and never its HTML pages, so no redirect
+// is followed: the feed answers 200 directly (checked 2026-12-09), and a moved
+// feed should fail loudly rather than land anywhere else.
 const originalFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -21,15 +22,14 @@ function stubRedirects(hops: Record<string, string | null>): string[] {
 }
 
 describe("textFetch redirects", () => {
-  test("follows a redirect on the board's own host", async () => {
-    const seen = stubRedirects({ "https://www.workwithindies.com/careers/rss.xml": "/careers/feed.xml" });
-    expect(await textFetch("https://www.workwithindies.com/careers/rss.xml")).toBe("<rss/>");
-    expect(seen).toEqual(["https://www.workwithindies.com/careers/rss.xml", "https://www.workwithindies.com/careers/feed.xml"]);
-  });
-
-  test("refuses a redirect to another host without requesting it", async () => {
-    const seen = stubRedirects({ "https://www.workwithindies.com/careers/rss.xml": "https://evil.example.com/feed" });
-    await expect(textFetch("https://www.workwithindies.com/careers/rss.xml")).rejects.toThrow(/Refusing redirect/);
+  test.each([
+    ["a path on the board's own host", "/careers/feed.xml"],
+    ["an HTML page on the board's own host", "https://www.workwithindies.com/careers"],
+    ["another host", "https://evil.example.com/feed"],
+    ["no location", null],
+  ])("refuses a redirect to %s without requesting it", async (_name, to) => {
+    const seen = stubRedirects({ "https://www.workwithindies.com/careers/rss.xml": to });
+    await expect(textFetch("https://www.workwithindies.com/careers/rss.xml")).rejects.toThrow(/not followed/);
     expect(seen).toHaveLength(1);
   });
 });
