@@ -175,8 +175,6 @@ function jobtextMeta(html: string, label: string): string | null {
 /** The raw `<dd>` markup of a jobtext sidebar fact whose `<dt>` is one of `labels`. */
 function jobtextFact(html: string, labels: string[]): string | null {
   for (const m of html.matchAll(
-    // An unclosed <dd> ends at the next <dt> or the end of its <dl>, so it
-    // never swallows the next fact or card.
     /class="jobtext-sidebar-card__dt">([^<]*)<\/dt>\s*<dd class="jobtext-sidebar-card__dd">([\s\S]*?)(?:<\/dd>|(?=<dt|<\/dl>))/gi,
   )) {
     if (labels.includes(decodeHtmlEntities(m[1]).trim().replace(/:$/, ""))) return m[2]
@@ -224,11 +222,9 @@ export function parseDetailPage(html: string, url: string, id: string): DetailRe
   if (isJobtext) {
     // The sidebar company card names the employer itself; the header item can
     // read "Jobindex søger for <employer>" on recruitment ads, so it is the
-    // fallback for ads without a card. The card name closes on its own tag
-    // within 300 characters of markup and never crosses a <div>, so a malformed
-    // name falls back instead of running on into the rest of the sidebar.
+    // fallback for ads without a card.
     const card = visible.match(
-      /<([a-z][a-z0-9]*)(?=[\s>])[^<>]*class="vp-card__name"[^<>]*>((?:(?!<\/?div\b)[\s\S]){0,300}?)<\/\1>/i,
+      /<([a-z][a-z0-9]*)(?=[\s>])(?=[^<>]*class="vp-card__name")[^<>]*>((?:(?!<\/?div\b)[\s\S]){0,300}?)<\/\1>/i,
     )
     company =
       fragmentText(card?.[2]) ??
