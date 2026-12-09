@@ -27,7 +27,7 @@ The CLI runs without any install because it has zero runtime dependencies.
 | `detail` | Fetch full detail for a single posting by id or djinni.co URL |
 
 `search` accepts `--format json|table|plain` (default `json`); `detail` accepts `--format json|plain`.
-All errors are written to **stderr** as `{ "error": "...", "code": "..." }` with exit code `1`.
+All errors are written to **stderr** as `{ "error": "...", "code": "..." }` with exit code `1`. The one exception: running with no command prints the help text to stdout and exits `1`.
 
 ## Quick examples
 
