@@ -39,6 +39,10 @@ describe("Djinni CLI flag validation", () => {
 
   test("an empty --query is rejected", () => expectBadArg(["search", "-q", ""], "BAD_ARG", /query/));
 
+  // The trailing bad city keeps the case offline even if the repeat were dropped.
+  test("a repeated flag is rejected, never last-one-wins", () =>
+    expectBadArg(["search", "-c", "Python", "--category", "Java", "-l", "warsaw"], "BAD_ARG", /--category .*more than once/));
+
   test("a bare --category is rejected", () => expectBadArg(["search", "-c"], "BAD_ARG", /category/));
 
   for (const name of ["jobage", "page", "limit", "salary"]) {

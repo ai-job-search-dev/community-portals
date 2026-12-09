@@ -22,7 +22,7 @@ interface Flags {
   [k: string]: string | boolean | string[]
 }
 
-function parseFlags(argv: string[]): Flags {
+function parseFlags(argv: string[], repeated: string[] = []): Flags {
   // No prototype, so a flag named `__proto__` or `constructor` is an ordinary
   // own key that the unknown-flag check sees, not an inherited one.
   const flags: Flags = Object.assign(Object.create(null), { _: [] })
@@ -32,6 +32,7 @@ function parseFlags(argv: string[]): Flags {
     if (a.startsWith("--") || a.startsWith("-")) {
       const name = a.replace(/^-+/, "")
       const key = Object.hasOwn(alias, name) ? alias[name] : name
+      if (Object.hasOwn(flags, key)) repeated.push(key)
       const next = argv[i + 1]
       if (next === undefined || next.startsWith("-")) {
         flags[key] = true
@@ -96,7 +97,8 @@ function fail(error: string, code = "BAD_ARG"): number {
 
 async function main(): Promise<number> {
   const argv = process.argv.slice(2)
-  const flags = parseFlags(argv)
+  const repeated: string[] = []
+  const flags = parseFlags(argv, repeated)
   const cmd = (flags._ as string[])[0]
 
   if (!cmd || flags.help || flags.h) {
@@ -122,6 +124,8 @@ async function main(): Promise<number> {
       const hint = cmd === "detail" ? "detail takes one <id|url>" : `quote multi-word values, e.g. -q "React Native"`
       return fail(`unexpected argument "${stray}" - ${hint}`)
     }
+    // And for a repeated flag: last-one-wins would drop the earlier value unchecked.
+    if (repeated.length) return fail(`--${repeated[0]} given more than once - pass it once`)
   }
 
   if (cmd === "search") {
