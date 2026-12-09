@@ -4,11 +4,13 @@ Pip leads; every country under portals/ flies as a wingman in its national
 colors, ranked by how many portals it has. The GIF is cropped to the birds.
 Pip is vendored verbatim from ai-job-search-dev/ai-job-search@09f0417d
 (assets/mascot/pip_flight_loop.gif). wingmen.json covers every ISO 3166-1
-code; its generated entries were derived from flag-icons 7.2.3 (MIT).
-CI builds the GIF on every push to main and publishes it to the mascot branch.
+code; its generated entries were derived from flag-icons 7.2.3 (MIT, see
+assets/mascot/FLAG-ICONS-LICENSE).
+CI rebuilds it when a push to main touches portals/ or the mascot files,
+and publishes it to the mascot branch.
 
     uv run --no-project --with-requirements tools/requirements-mascot.txt \\
-        python tools/build_formation.py [--out formation.gif]
+        python tools/build_formation.py --out /tmp/formation.gif
 """
 
 import argparse
@@ -60,12 +62,10 @@ def _rgb(value: str) -> tuple[int, int, int]:
 
 
 def load_wingmen(path: Path) -> dict:
-    if not path.exists():
-        return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError as err:
-        raise SystemExit(f"wingmen.json: not valid JSON: {err}")
+    except (OSError, ValueError) as err:
+        raise SystemExit(f"wingmen.json: {err}")
     if not isinstance(data, dict):
         raise SystemExit("wingmen.json: must be an object keyed by country code")
     for country, style in data.items():
@@ -135,7 +135,7 @@ def build(root: Path, out: Path) -> int:
     missing = [c for c, _ in ranking if c not in wingmen]
     if missing:
         raise SystemExit(
-            f"portals/{missing[0]}: not an ISO 3166-1 alpha-2 code in assets/mascot/wingmen.json"
+            f"not ISO 3166-1 alpha-2 codes in assets/mascot/wingmen.json: {', '.join(f'portals/{c}' for c in missing)}"
         )
     styles = [wingmen[c] for c, _ in ranking]
     slots, layer = [], 2
@@ -218,7 +218,7 @@ def build(root: Path, out: Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", type=Path, default=Path("formation.gif"))
+    parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
     args = parser.parse_args()
     return build(args.root, args.out)
