@@ -72,6 +72,12 @@ describe("normalizeJobRef", () => {
       expect(normalizeJobRef(input)).toBe(SLUG)
     }
   })
+  test("accepts slugs with dates in them", () => {
+    const dotted = "ymparistotarkastaja-ajalle-1.2.2027-1.2.2029-hml-z52lv3"
+    expect(normalizeJobRef(dotted)).toBe(dotted)
+    expect(normalizeJobRef(`https://kuntarekry.fi/fi/tyopaikat/${dotted}/`)).toBe(dotted)
+    for (const input of ["..", ".a", "a.", "/fi/tyopaikat/../"]) expect(normalizeJobRef(input)).toBeNull()
+  })
   test("refuses other hosts, credentials, ports and non-job paths", () => {
     for (const input of [
       `https://kuntarekry.fi.evil.example/fi/tyopaikat/${SLUG}/`, `https://user@kuntarekry.fi/fi/tyopaikat/${SLUG}/`,
