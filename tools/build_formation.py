@@ -1,38 +1,35 @@
-"""Build or check the community wingman formation GIF.
+"""Build the community wingman formation GIF.
 
 Pip leads; every country under portals/ flies as a wingman in its national
 colors, ranked by how many portals it has. The GIF is cropped to the birds.
 Pip is vendored verbatim from ai-job-search-dev/ai-job-search@09f0417d
-(assets/mascot/pip_flight_loop.gif).
+(assets/mascot/pip_flight_loop.gif). wingmen.json covers every ISO 3166-1
+code; its generated entries were derived from flag-icons 7.2.3 (MIT).
+CI builds the GIF on every push to main and publishes it to the mascot branch.
 
-    python tools/build_formation.py --check   # stdlib only, warns when stale, never fails
     uv run --no-project --with-requirements tools/requirements-mascot.txt \\
-        python tools/build_formation.py       # rebuild formation.gif and formation.json
+        python tools/build_formation.py [--out formation.gif]
 """
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REGENERATE = (
-    "uv run --no-project --with-requirements tools/requirements-mascot.txt "
-    "python tools/build_formation.py"
-)
-
 CROP = (150, 90, 430, 430)
 WIDTH, HEIGHT, CELL = 640, 360, 4
 PIP_SCALE, PIP_X, MID_Y = 0.42, 450, 168
 PIP_BODY, PIP_WING = (0x2A, 0x9D, 0x8F), (0x1F, 0x6F, 0x65)
+PIP_BELLY, PIP_BEAK, PIP_BEAK_SHADE = (
+    (0xFF, 0xFF, 0xFF),
+    (0xE7, 0x6F, 0x51),
+    (0xE6, 0x39, 0x46),
+)
+# Belly and beak share colors with the envelope and feet below them, so they are told apart by height in CROP.
+BELLY_MAX_Y, BEAK_MAX_Y = 228, 160
 FLAG_SIZE = (7, 5)
 BASE_COLORS = {"o": "#22333b", "w": "#ffffff"}
-UNKNOWN = {
-    "body": None,
-    "wing": None,
-    "flag": ["ooooooo", "owwwwwo", "owwwwwo", "owwwwwo", "ooooooo"],
-}
 
 
 def mascot_dir(root: Path) -> Path:
@@ -56,51 +53,6 @@ def rank_countries(portals: Path) -> list[tuple[str, int]]:
     return sorted(counts, key=lambda c: (-c[1], c[0]))
 
 
-def _sha256(path: Path) -> str:
-    try:
-        data = path.read_bytes()
-    except OSError:
-        data = b""
-    return hashlib.sha256(data).hexdigest()
-
-
-def expected_manifest(root: Path) -> dict:
-    mascot = mascot_dir(root)
-    return {
-        "countries": [
-            {"country": c, "portals": n} for c, n in rank_countries(root / "portals")
-        ],
-        "sha256": {
-            "build_formation.py": _sha256(Path(__file__)),
-            "formation.gif": _sha256(mascot / "formation.gif"),
-            "pip_flight_loop.gif": _sha256(mascot / "pip_flight_loop.gif"),
-            "requirements-mascot.txt": _sha256(
-                Path(__file__).with_name("requirements-mascot.txt")
-            ),
-            "wingmen.json": _sha256(mascot / "wingmen.json"),
-        },
-    }
-
-
-def check(root: Path) -> int:
-    try:
-        current = json.loads(
-            (mascot_dir(root) / "formation.json").read_text(encoding="utf-8")
-        )
-    except (OSError, ValueError):
-        current = None
-    if current == expected_manifest(root):
-        print("Mascot formation is up to date.")
-    else:
-        print(
-            "::warning file=assets/mascot/formation.json::formation.gif no longer matches "
-            "portals/, wingmen.json, Pip, the builder or its Pillow pin, or was edited by hand. "
-            f"Optional: regenerate it with `{REGENERATE}`. "
-            "If you skip it, a maintainer will."
-        )
-    return 0
-
-
 def _rgb(value: str) -> tuple[int, int, int]:
     if not (isinstance(value, str) and len(value) == 7 and value.startswith("#")):
         raise ValueError(f"not a #rrggbb color: {value!r}")
@@ -120,6 +72,9 @@ def load_wingmen(path: Path) -> dict:
         try:
             _rgb(style["body"])
             _rgb(style["wing"])
+            for key in ("belly", "beak"):
+                if key in style:
+                    _rgb(style[key])
             colors = {**BASE_COLORS, **style.get("colors", {})}
             for value in colors.values():
                 _rgb(value)
@@ -138,7 +93,28 @@ def load_wingmen(path: Path) -> dict:
     return data
 
 
-def build(root: Path) -> int:
+def recolor(img, style):
+    if not style.get("body"):
+        return img
+    swaps = {
+        PIP_BODY: (_rgb(style["body"]), img.height),
+        PIP_WING: (_rgb(style["wing"]), img.height),
+    }
+    if style.get("belly"):
+        swaps[PIP_BELLY] = (_rgb(style["belly"]), BELLY_MAX_Y)
+    if style.get("beak"):
+        beak = _rgb(style["beak"])
+        swaps[PIP_BEAK] = (beak, BEAK_MAX_Y)
+        swaps[PIP_BEAK_SHADE] = (tuple(v * 3 // 4 for v in beak), BEAK_MAX_Y)
+    data = []
+    for i, (r, g, b, a) in enumerate(img.get_flattened_data()):
+        new, max_y = swaps.get((r, g, b), (None, 0))
+        data.append((*new, a) if new and i // img.width <= max_y else (r, g, b, a))
+    img.putdata(data)
+    return img
+
+
+def build(root: Path, out: Path) -> int:
     from PIL import Image
 
     mascot = mascot_dir(root)
@@ -152,30 +128,16 @@ def build(root: Path) -> int:
             pip.append(gif.convert("RGBA").crop(CROP))
 
     def sprite(style, frame, scale):
-        img = pip[frame].copy()
-        if style.get("body"):
-            body, wing = _rgb(style["body"]), _rgb(style["wing"])
-            img.putdata(
-                [
-                    (*body, a)
-                    if (r, g, b) == PIP_BODY
-                    else (*wing, a)
-                    if (r, g, b) == PIP_WING
-                    else (r, g, b, a)
-                    for r, g, b, a in img.get_flattened_data()
-                ]
-            )
+        img = recolor(pip[frame].copy(), style)
         size = (round(img.width * scale), round(img.height * scale))
         return img.resize(size, Image.NEAREST)
 
-    styles = []
-    for country, _ in ranking:
-        if country not in wingmen:
-            print(
-                f"warning: no wingmen.json entry for '{country}'; it flies in Pip's colors with a blank tag",
-                file=sys.stderr,
-            )
-        styles.append(wingmen.get(country, UNKNOWN))
+    missing = [c for c, _ in ranking if c not in wingmen]
+    if missing:
+        raise SystemExit(
+            f"portals/{missing[0]}: not an ISO 3166-1 alpha-2 code in assets/mascot/wingmen.json"
+        )
+    styles = [wingmen[c] for c, _ in ranking]
     slots, layer = [], 2
     while len(slots) < len(styles):
         offsets = sorted(
@@ -239,7 +201,7 @@ def build(root: Path) -> int:
         )
         indexed.append(p)
     indexed[0].save(
-        mascot / "formation.gif",
+        out,
         save_all=True,
         append_images=indexed[1:],
         duration=110,
@@ -248,23 +210,18 @@ def build(root: Path) -> int:
         disposal=2,
         optimize=False,
     )
-    (mascot / "formation.json").write_text(
-        json.dumps(expected_manifest(root), indent=2) + "\n", encoding="utf-8"
-    )
     print(
-        f"Wrote formation.gif: {', '.join(f'{c} ({n})' for c, n in ranking) or 'no countries'}"
+        f"Wrote {out}: {', '.join(f'{c} ({n})' for c, n in ranking) or 'no countries'}"
     )
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--check", action="store_true", help="warn if formation.gif is stale"
-    )
+    parser.add_argument("--out", type=Path, default=Path("formation.gif"))
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    return check(args.root) if args.check else build(args.root)
+    return build(args.root, args.out)
 
 
 if __name__ == "__main__":
