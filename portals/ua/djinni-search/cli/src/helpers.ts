@@ -538,7 +538,7 @@ export function parseTotal(html: string): number | null {
 
 /** The search page's <main>, which holds the cards, the empty-search notice and the pagination. */
 function searchMain(html: string): string {
-  return html.split(/<\/main>/i)[0]
+  return html.replace(/<script\b[\s\S]*?<\/script>/gi, "").split(/<\/main>/i)[0]
 }
 
 /** Each posting card's markup, from just after its `<div id="job-item-` anchor. */
