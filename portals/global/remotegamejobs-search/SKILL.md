@@ -96,9 +96,10 @@ Search JSON is `{ "meta": { "count", "page", "total", "hasNext" }, "results": [.
 has no paging, so `page` is always 1 and `hasNext` always `false`; `count` below `total` means
 `--limit` cut the list. When the RSS feed fails and `--jobage` is not set, the search still
 succeeds with `date: null` everywhere, `meta.feedError` says why, and stderr carries a
-`{"warning", "code": "FEED_UNAVAILABLE"}` line; with `--jobage` the dates are required, so the search fails. Each
-result has `id`, `title`, `company`, `location` (remote scope), `date`, `url`, `category`,
-`tags` and `salary` (missing values are `null`). All errors go to **stderr** as
+`{ "warning": "...", "code": "FEED_UNAVAILABLE" }` line; with `--jobage` the dates are
+required, so the search fails. Each result has `id`, `title`, `company`, `location` (remote
+scope), `date`, `url`, `category`, `tags` and `salary` (missing values are `null`). All
+errors go to **stderr** as
 `{ "error": "...", "code": "..." }` with exit code `1`.
 
 ## Notes
