@@ -34,7 +34,7 @@ All errors are written to **stderr** as `{ "error": "...", "code": "..." }` with
 # Product Owner roles
 bun run src/cli.ts search -q "Product Owner" --format table
 
-# Product Manager roles in Berlin, posted in the last 14 days
+# Product Manager roles in Berlin, updated in the last 14 days
 bun run src/cli.ts search -q "Product Manager" -l Berlin --jobage 14 --format table
 
 # Full detail for one job (URL from a search result)
@@ -49,7 +49,7 @@ See `../SKILL.md` for the full flag reference and the personal-use note.
 |------|-------|-------------|
 | `--query` | `-q` | Keywords, matched against title/company/tags. |
 | `--location` | `-l` | Substring match against location. |
-| `--jobage` | | Only postings within N days. |
+| `--jobage` | | Only postings updated within N days. Filters on `created_at`, which Arbeitnow refreshes, so an older posting can still pass. |
 | `--page` | | 1-indexed server page (the API sets the page size; see `meta.perPage` in the output). Default 1. |
 | `--limit` | `-n` | Cap results emitted. |
 | `--format` | | `json` \| `table` \| `plain`. |
