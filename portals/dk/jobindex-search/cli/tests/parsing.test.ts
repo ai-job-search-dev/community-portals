@@ -19,6 +19,17 @@ describe("decodeHtmlEntities (via parseJobCards)", () => {
     expect(c.title).toBe("&lt;b&gt; &amp; &nbsp; &constructor;");
   });
 
+  test("decodes the Danish named entities the detail page decodes", () => {
+    const html = card("h90", "Sm&aring;land &AElig;bler &oslash;st", "K&Oslash;BENHAVN &Aring;S &aelig;").replace(
+      '<div class="jix-toolbar-top__company">',
+      '<span class="jix_robotjob--area">&Aring;rhus &Oslash;</span><div class="jix-toolbar-top__company">',
+    );
+    const [c] = parseJobCards(html);
+    expect(c.title).toBe("Småland Æbler øst");
+    expect(c.company).toBe("KØBENHAVN ÅS æ");
+    expect(c.location).toBe("Århus Ø");
+  });
+
   test("decodes hexadecimal numeric entities (&#xF8; -> ø)", () => {
     const [c] = parseJobCards(card("h1", "Sm&#xF8;rrebro Chef"));
     expect(c.title).toBe("Smørrebro Chef");

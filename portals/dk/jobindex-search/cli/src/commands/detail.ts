@@ -1,6 +1,6 @@
 import { defineCommand, option } from "@bunli/core"
 import { z } from "zod"
-import { extractDivContent, htmlFetch, stripInvisible, visibleHtml, writeError } from "../helpers.js"
+import { decodeHtmlEntities, extractDivContent, htmlFetch, stripInvisible, visibleHtml, writeError } from "../helpers.js"
 
 const BASE_URL = "https://www.jobindex.dk"
 
@@ -17,26 +17,6 @@ interface DetailResult {
   applyUrl: string | null
   url: string
   description: string | null
-}
-
-/**
- * Convert a Unicode code point to a string. Uses `fromCodePoint` (not
- * `fromCharCode`) so supplementary-plane code points (e.g. emoji, U+1F600)
- * decode correctly, and drops out-of-range values instead of throwing.
- */
-function numericEntity(cp: number): string {
-  return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ""
-}
-
-const NAMED_ENTITIES: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", amp: "&", oslash: "ø", Oslash: "Ø", aelig: "æ", AElig: "Æ", aring: "å", Aring: "Å" }
-
-/**
- * Decode HTML entities in text
- */
-function decodeHtmlEntities(text: string): string {
-  return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g, (m, dec, hex, name) =>
-    dec ? numericEntity(parseInt(dec, 10)) : hex ? numericEntity(parseInt(hex, 16)) : Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : m,
-  )
 }
 
 /**
