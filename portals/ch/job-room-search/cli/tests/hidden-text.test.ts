@@ -136,10 +136,15 @@ describe("stripInvisible: what it removes and what it must not", () => {
   test("sanitises property names, not just values", () => {
     // A key carrying hidden characters reaches a model reading --format json
     // exactly as a value would, and would also shadow the real field name.
-    expect(stripInvisible({ "ti​tle": "x" })).toEqual({ title: "x" });
+    // Typed as a Record rather than left to inference: stripInvisible is
+    // <T>(value: T) => T, so an object literal would carry the dirty key
+    // into the expected type and the cleaned literal would not match it.
+    const tagged: Record<string, string> = { "ti​tle": "x" };
+    expect(stripInvisible(tagged)).toEqual({ title: "x" });
   });
 
   test("recurses through arrays and nested objects", () => {
-    expect(stripInvisible({ a: [{ "b​": "c​d" }] })).toEqual({ a: [{ b: "cd" }] });
+    const nested: Record<string, unknown> = { a: [{ "b​": "c​d" }] };
+    expect(stripInvisible(nested)).toEqual({ a: [{ b: "cd" }] });
   });
 });
