@@ -54,7 +54,7 @@ describe("detail --format plain carries the freshness fields", () => {
     expect(await runDetail({ id: BASE.id, format: "plain" })).toBe(0);
     expect(out()).toContain("Online since: 2026-10-20");
     expect(out()).toContain(
-      "Job registration requirement (Stellenmeldepflicht): yes, RAV-only window ended 2026-10-27",
+      "Job registration requirement (Stellenmeldepflicht): yes, RAV-only window end date 2026-10-27",
     );
     expect(out()).toContain("Publication window opens: 2026-11-01");
     expect(out()).toContain("Applications close: 2026-12-15");
@@ -65,7 +65,7 @@ describe("detail --format plain carries the freshness fields", () => {
 
     expect(await runDetail({ id: BASE.id, format: "plain" })).toBe(0);
     expect(out()).toContain("Job registration requirement (Stellenmeldepflicht): yes");
-    expect(out()).not.toContain("RAV-only window ended");
+    expect(out()).not.toContain("RAV-only window end date");
   });
 
   test("reportingObligation false renders as no rather than vanishing", async () => {

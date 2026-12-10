@@ -163,12 +163,29 @@ export function stripInvisible<T>(value: T): T {
     // likely to be an attempt to shadow a field than a coincidence, so the
     // colliding entry keeps its original key instead: nothing is lost, and the
     // anomaly stays visible in the output rather than being quietly resolved.
-    const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(value)) {
+    //
+    // Collisions are detected through a Map and a Set, never through `in` or a
+    // plain-object lookup: those consult the prototype chain, so "toString"
+    // would read as already present and a key like "to\u200BString" would be
+    // kept in its dirty form -- the sanitisation bypassed by the very check
+    // meant to protect it. Object.fromEntries defines own properties, so an
+    // own "__proto__" key survives as data rather than invoking the setter.
+    const entries = Object.entries(value)
+    const originalKeys = new Set(entries.map(([k]) => k))
+    const cleanedCounts = new Map<string, number>()
+    const cleaned = entries.map(([k, v]) => {
       const cleanKey = stripInvisible(k)
-      out[cleanKey in out || (cleanKey !== k && cleanKey in (value as object)) ? k : cleanKey] = stripInvisible(v)
-    }
-    return out as T
+      cleanedCounts.set(cleanKey, (cleanedCounts.get(cleanKey) ?? 0) + 1)
+      return [k, cleanKey, stripInvisible(v)] as const
+    })
+    return Object.fromEntries(
+      cleaned.map(([originalKey, cleanKey, cleanValue]) => {
+        const collides =
+          (cleanedCounts.get(cleanKey) ?? 0) > 1 ||
+          (cleanKey !== originalKey && originalKeys.has(cleanKey))
+        return [collides ? originalKey : cleanKey, cleanValue]
+      }),
+    ) as T
   }
   return value
 }

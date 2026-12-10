@@ -165,4 +165,25 @@ describe("stripInvisible: what it removes and what it must not", () => {
     expect(result.title).toBe("real");
     expect(Object.keys(result)).toHaveLength(2);
   });
+
+  // The collision check must not consult the prototype chain. With `in` or a
+  // plain-object lookup, "toString" reads as already present on {}, so a key
+  // like "to\u200BString" is treated as colliding and kept in its dirty form:
+  // the sanitisation bypassed by the check meant to protect it.
+  for (const inherited of ["toString", "constructor", "valueOf", "hasOwnProperty"]) {
+    test(`cleans a key colliding with the inherited name ${inherited}`, () => {
+      const tagged: Record<string, string> = { [inherited.slice(0, 2) + "​" + inherited.slice(2)]: "payload" };
+      expect(stripInvisible(tagged)).toEqual({ [inherited]: "payload" });
+    });
+  }
+
+  test("an own __proto__ key survives as data and does not pollute the prototype", () => {
+    // JSON.parse gives __proto__ as an own property; Object.fromEntries keeps
+    // it as one rather than invoking the setter.
+    const parsed = JSON.parse('{"__proto__": "x", "a": "b​"}');
+    const result = stripInvisible(parsed) as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(result, "__proto__")).toBe(true);
+    expect(result.a).toBe("b");
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
 });

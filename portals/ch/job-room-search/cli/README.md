@@ -106,14 +106,20 @@ age are all visible without dropping to `--format json`:
 Permanent: yes
 Workload: 100%
 Online since: 2026-10-20
-Job registration requirement (Stellenmeldepflicht): yes, RAV-only window ended 2026-10-27
-Publication window opens: 2026-11-01
+Job registration requirement (Stellenmeldepflicht): yes, RAV-only window end date 2026-10-27
+Publication window opens: 2026-10-20
 Applications close: 2026-12-15
 ```
 
-Read together: the ad entered the registry on 20 October but only became visible to anyone
-outside the RAV channel on 27 October. The line reads `no` when the API reports the ad is not
-under obligation, and is omitted only when the API does not say. `search --format table` and `--format plain` still show
+Read together: the ad entered the registry on 20 October, which is also when its publication
+window opens, but as an obligation posting it was restricted to the RAV channel until
+27 October. Public age therefore runs from **27 October**, the window end date, not from
+either of the other two. `Online since` and `Publication window opens` both describe the
+registry's view of the ad, not the date the public could first see it.
+
+The obligation line is tense-neutral on purpose: it reports the end date as the API gives it,
+and nothing in the response establishes that the date has passed. The line reads `no` when
+the API says the ad is not under obligation, and is omitted only when the API does not say. `search --format table` and `--format plain` still show
 `Online since` alone; use `detail` for the full set.
 
 ---

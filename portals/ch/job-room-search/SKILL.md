@@ -59,9 +59,10 @@ obligation ad whose window ended yesterday has only just become open to everyone
 
 Read that date for what it is. `reportingObligationEndDate` marks the **end of the RAV-only
 window**, not the date the ad was first published; the ad existed, unseen by anonymous
-clients, for the whole window before it. The first-published field is `onlineSince` (the
-registry's `createdTime`) — and for an obligation ad that one runs the other way, overstating
-how long the posting has been *publicly* visible by the length of the window. Neither field
+clients, for the whole window before it. `onlineSince` (the registry's `createdTime`) is not that
+date either: it is when the ad entered the registry, which for an obligation ad precedes
+public visibility by the length of the window and so overstates how long the posting has been
+*publicly* visible. Neither field
 alone gives public age. Use the time since `reportingObligationEndDate` only when the
 obligation flag is set and that date is present and in the past; on any other ad, use the time
 since `onlineSince`. If the flag is set but the end date is missing or still in the future,
