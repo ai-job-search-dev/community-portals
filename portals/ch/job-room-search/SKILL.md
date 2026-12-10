@@ -62,8 +62,11 @@ window**, not the date the ad was first published; the ad existed, unseen by ano
 clients, for the whole window before it. The first-published field is `onlineSince` (the
 registry's `createdTime`) — and for an obligation ad that one runs the other way, overstating
 how long the posting has been *publicly* visible by the length of the window. Neither field
-alone gives public age: for an obligation ad it is the time since
-`reportingObligationEndDate`, and for an ordinary ad it is the time since `onlineSince`.
+alone gives public age. Use the time since `reportingObligationEndDate` only when the
+obligation flag is set and that date is present and in the past; on any other ad, use the time
+since `onlineSince`. If the flag is set but the end date is missing or still in the future,
+the sampled pattern does not hold for that ad and **public age is unverified** — do not fall
+back to `onlineSince`, which would overstate it.
 
 Practical consequence: it is still worth running — it carries public-sector and RAV-channel
 postings that commercial boards do not, and it is free and unauthenticated — but run it
@@ -213,13 +216,17 @@ All errors are written to **stderr** as `{ "error": "...", "code": "..." }` and 
 
   **This is unresolved, and this skill does not resolve it.** Whether that clause reaches a
   personal job search, and whether the page governs this API at all, are both open questions
-  that only SECO can answer. What can be said without guessing: the clause names job
-  advertisements and requires prior written consent to reproduce them, and no clause anywhere
-  grants automated access, so the silence is an absence of permission rather than a permission.
+  that only SECO can answer. What can be said without guessing: the clause requires
+  "prior written consent of the copyright holders" to reproduce "Elements", and the page names
+  job advertisements in its neighbouring sentence on the transfer of rights. Whether
+  "Elements" is meant to cover the advertisements themselves is exactly the sort of question
+  that is not ours to settle. No clause anywhere grants automated access, so that silence is
+  an absence of permission rather than a permission.
 
   How this skill behaves given that: it ships personal-use scope and `enabled: false`, which,
-  with the robots.txt comment above, keeps it well inside whatever the answer turns out to be.
-  That is a precaution, not a finding that the clause permits what the skill does.
+  with the robots.txt comment above, reduces exposure while the question stays open. It does
+  not change what the clause covers if it applies, and it is not a finding that the clause
+  permits what the skill does.
   **Before any use beyond your own job search — and before redistributing anything it
   returns — ask SECO.**
 - Many listings **syndicate from other Swiss job boards** (most commonly jobup.ch, or

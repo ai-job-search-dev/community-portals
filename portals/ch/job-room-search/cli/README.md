@@ -107,12 +107,13 @@ Permanent: yes
 Workload: 100%
 Online since: 2026-10-20
 Job registration requirement (Stellenmeldepflicht): yes, RAV-only window ended 2026-10-27
-Published: 2026-11-01
+Publication window opens: 2026-11-01
 Applications close: 2026-12-15
 ```
 
 Read together: the ad entered the registry on 20 October but only became visible to anyone
-outside the RAV channel on 27 October. `search --format table` and `--format plain` still show
+outside the RAV channel on 27 October. The line reads `no` when the API reports the ad is not
+under obligation, and is omitted only when the API does not say. `search --format table` and `--format plain` still show
 `Online since` alone; use `detail` for the full set.
 
 ---
@@ -131,11 +132,12 @@ outside the RAV channel on 27 October. `search --format table` and `--format pla
   `../SKILL.md` has the measurements.
 - **`reportingObligationEndDate` is not a first-published date.** It marks the end of the
   RAV-only window; the ad already existed, invisible to anonymous clients, for the whole
-  window before it. The first-published field is `onlineSince` (the registry's `createdTime`)
-  — which for an obligation ad **overstates how long the posting has been publicly visible**,
-  by the length of that window. For public age use the time since
-  `reportingObligationEndDate` on an obligation ad, and the time since `onlineSince` on any
-  other.
+  window before it. Neither is `onlineSince` (the registry's `createdTime`), which for an
+  obligation ad **overstates how long the posting has been publicly visible** by the length of
+  that window. For public age, use the time since `reportingObligationEndDate` when the
+  obligation flag is set and that date is present and past; on any other ad use `onlineSince`.
+  If the flag is set but the end date is missing or still in the future, public age is
+  unverified.
 - **Syndicated listings.** Many postings arrive from commercial boards (jobup.ch among
   them) and carry a `jobContent.externalUrl`. The same role may appear on both, so dedupe
   by title + company when aggregating across portals.

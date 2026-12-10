@@ -49,8 +49,19 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
         // onlineSince is the registry creation date. For an obligation ad the
         // RAV-only window sits between that and public visibility, so the
         // window end is printed alongside it rather than left to --format json.
-        job.reportingObligation ? `Job registration requirement (Stellenmeldepflicht): yes${job.reportingObligationEndDate ? `, RAV-only window ended ${job.reportingObligationEndDate}` : ""}` : null,
-        job.publicationStart ? `Published: ${job.publicationStart}` : null,
+        // Rendered on false as well as true: the API knowing the ad is not
+        // under obligation is information, and a truthiness check would drop it.
+        job.reportingObligation === null
+          ? null
+          : `Job registration requirement (Stellenmeldepflicht): ${
+              job.reportingObligation
+                ? `yes${job.reportingObligationEndDate ? `, RAV-only window ended ${job.reportingObligationEndDate}` : ""}`
+                : "no"
+            }`,
+        // "Publication window" rather than "Published": publicationStart is the
+        // start of the API's publication window, and for an obligation ad the
+        // ad is not publicly visible for the part of it the RAV-only window covers.
+        job.publicationStart ? `Publication window opens: ${job.publicationStart}` : null,
         job.publicationEnd ? `Applications close: ${job.publicationEnd}` : null,
         "",
         job.description || "(no description)",

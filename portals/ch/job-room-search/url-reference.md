@@ -111,12 +111,16 @@ Key field paths used by the CLI:
   `reportingObligation: true`; of 100 `cuisinier` ads (a covered occupation since 2026), 15 did
   and **all 15 had an end date in the past**. In that sample the unauthenticated API only
   returned obligation ads whose RAV-only window had already closed. That is an observation
-  about those 115 ads, not a documented API rule: treat it as the pattern to expect, not as
-  a guarantee the endpoint enforces.
+  about those 15 obligation ads, not a documented API rule: treat it as the pattern to expect,
+  not as a guarantee the endpoint enforces.
 
   Note that `reportingObligationEndDate` marks the end of the RAV-only window, not the date
-  the ad first became public. For a first-published date use `createdTime` (`onlineSince`),
-  bearing in mind the caveat on the next bullet.
+  the ad first became public. Neither field is a first-published date: `onlineSince`
+  (`createdTime`) is the registry creation date, which on an obligation ad precedes public
+  visibility by the length of the window, as the posted-date bullet above records. For public
+  age, use the time since `reportingObligationEndDate` when the flag is set and that date is
+  present and past; on any other ad use `onlineSince`. If the flag is set but the end date is
+  missing or still in the future, public age is unverified.
 - Status: `jobAdvertisement.status` — every ad in the sample was `PUBLISHED_PUBLIC`
   (500/500, 12 November 2026). No restricted status was returned without a login in that
   sample; whether the endpoint can return one is untested.
@@ -150,7 +154,7 @@ are otherwise identical). `<id>` is a UUID, e.g. `e75c4b4a-ff96-477c-908b-91fd64
 |---|---|---|
 | `chef de projet` | 565 | baseline |
 | `"chef de projet"` (double-quoted) | 565 | **double quotes are ignored** — no phrase search |
-| `projet chef` | 537 | fewer than `chef de projet`, but this drops `de` as well as reordering |
+| `projet chef` | 537 | fewer than `chef de projet` — see the word-order section below |
 | `chef` / `projet` alone | 2385 / 4263 | multi-word is narrower than either word |
 | `informaticien cuisinier` | 0 | words in one string are **ANDed** |
 | `informaticien OR cuisinier` | 0 | `OR` is **not an operator** — matched as a literal word |
@@ -180,8 +184,8 @@ loss of a term.
 The absolute numbers differ from the 12 November table (546 against 565) because the index
 moves; compare counts within a probe run, never across runs.
 
-The OR row is the useful one and the CLI does not expose it: `--query` sends a single array
-entry, so an OR across terms needs several calls. Practical guidance: prefer several short
+The `keywords` array row is the useful one and the CLI does not expose it: `--query` sends a
+single array entry, so an OR across terms needs several calls. Practical guidance: prefer several short
 single-concept searches over one long query, and use `*` rather than a quoted phrase.
 
 ## Quirks / notes

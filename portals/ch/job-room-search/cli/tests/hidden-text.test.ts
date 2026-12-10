@@ -147,4 +147,22 @@ describe("stripInvisible: what it removes and what it must not", () => {
     const nested: Record<string, unknown> = { a: [{ "b​": "c​d" }] };
     expect(stripInvisible(nested)).toEqual({ a: [{ b: "cd" }] });
   });
+
+  // Cleaning a key can collide with a real one. Dropping either silently is
+  // the worst outcome: a listing containing such a pair is far more likely to
+  // be shadowing a field than to be a coincidence.
+  test("keeps both entries when a cleaned key would collide with a real one", () => {
+    const shadowed: Record<string, string> = { ["ti​tle"]: "injected", title: "real" };
+    const result = stripInvisible(shadowed);
+    expect(result.title).toBe("real");
+    expect(Object.keys(result)).toHaveLength(2);
+    expect(Object.values(result).sort()).toEqual(["injected", "real"]);
+  });
+
+  test("collision handling does not depend on key order", () => {
+    const shadowed: Record<string, string> = { title: "real", ["ti​tle"]: "injected" };
+    const result = stripInvisible(shadowed);
+    expect(result.title).toBe("real");
+    expect(Object.keys(result)).toHaveLength(2);
+  });
 });

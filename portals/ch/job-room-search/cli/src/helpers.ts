@@ -154,7 +154,21 @@ export function stripInvisible<T>(value: T): T {
   if (typeof value === "string") return value.replace(INVISIBLE_CHARS, "") as T
   if (Array.isArray(value)) return value.map(stripInvisible) as T
   if (value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [stripInvisible(k), stripInvisible(v)])) as T
+    // Keys are sanitised too: one carrying hidden characters reaches a model
+    // reading --format json exactly as a value would.
+    //
+    // Cleaning a key can make it collide with another: {"ti\u200Btle", "title"}
+    // both clean to "title", and Object.fromEntries would keep the last silently,
+    // dropping a real field. A listing that contains such a pair is far more
+    // likely to be an attempt to shadow a field than a coincidence, so the
+    // colliding entry keeps its original key instead: nothing is lost, and the
+    // anomaly stays visible in the output rather than being quietly resolved.
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value)) {
+      const cleanKey = stripInvisible(k)
+      out[cleanKey in out || (cleanKey !== k && cleanKey in (value as object)) ? k : cleanKey] = stripInvisible(v)
+    }
+    return out as T
   }
   return value
 }
@@ -178,18 +192,21 @@ export interface JobSummary {
   externalUrl: string | null
   languageIsoCode: string | null
   // The job registration requirement (Stellenmeldepflicht), as the API reports
-  // it. An anonymous client only ever sees these ads after the exclusivity
-  // window has closed, so reportingObligationEndDate reads as "this was an
-  // obligation posting and its RAV-only window ended on this date". It marks
-  // the end of that window, not the date the ad first became public, so it is
-  // not a first-published date: use onlineSince for that.
+  // it. Every obligation ad in the probed sample had an end date already in the
+  // past (15 of 15, 12 November 2026), so in practice these reach an anonymous
+  // client only after the RAV-only window has closed -- but that is what the
+  // sample showed, not something the endpoint guarantees.
   //
-  // Note that onlineSince is derived from createdTime, which is when the ad
-  // entered the registry, not when an anonymous client could first see it.
-  // For an obligation posting the two differ by the length of the RAV-only
-  // window, so onlineSince overstates how long the ad has been publicly
-  // visible. Compare it against reportingObligationEndDate before treating it
-  // as a freshness signal.
+  // reportingObligationEndDate marks the end of that window. It is not a
+  // first-published date, and neither is onlineSince: onlineSince comes from
+  // createdTime, when the ad entered the registry, which for an obligation ad
+  // precedes public visibility by the length of the window and so overstates
+  // how long the ad has been publicly visible.
+  //
+  // For public age: on an obligation ad whose end date is present and in the
+  // past, measure from reportingObligationEndDate; on any other ad, measure
+  // from onlineSince. If the flag is set but the end date is absent or still in
+  // the future, public age is unverified -- do not fall back to onlineSince.
   reportingObligation: boolean | null
   reportingObligationEndDate: string | null
 }
