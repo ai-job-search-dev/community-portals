@@ -155,11 +155,44 @@ function bodyText(html: string): string | null {
   return text || null
 }
 
+/** Tag-stripped, entity-decoded, whitespace-collapsed text of an HTML fragment, or null. */
+function fragmentText(fragment: string | null | undefined): string | null {
+  if (!fragment) return null
+  return decodeHtmlEntities(stripTags(fragment)).replace(/\s+/g, " ").trim() || null
+}
+
+/** A `jobtext-jobad__metadata-item` value, keyed by its icon's label ("Virksomhed", "Lokation"): an `aria-label` on the `<svg>` or its first child `<title>`, as on the 2026-12-08 pages. */
+function jobtextMeta(html: string, label: string): string | null {
+  const m = html.match(
+    new RegExp(
+      `class="jobtext-jobad__metadata-item">\\s*<svg\\b[^>]*?(?:aria-label="${label}:"[^>]*>|>\\s*<title>${label}:</title>)[\\s\\S]*?</svg>([\\s\\S]*?)</div>`,
+      "i",
+    ),
+  )
+  return m ? fragmentText(m[1]) : null
+}
+
+/** The raw `<dd>` markup of a jobtext sidebar fact whose `<dt>` is one of `labels`. */
+function jobtextFact(html: string, labels: string[]): string | null {
+  for (const m of html.matchAll(
+    /class="jobtext-sidebar-card__dt">([^<]*)<\/dt>\s*<dd class="jobtext-sidebar-card__dd">([\s\S]*?)(?:<\/dd>|(?=<dt|<\/dl>))/gi,
+  )) {
+    if (labels.includes(decodeHtmlEntities(m[1]).trim().replace(/:$/, ""))) return m[2]
+  }
+  return null
+}
+
 /**
- * Parse a live detail page. Jobindex serves two shapes (verified live
- * 2026-08-19; the selectors the previous parser used exist in neither):
+ * Parse a live detail page. Jobindex serves three shapes:
  *
- * - the jobindex-native shape, recognisable by its `jd-*` facts blocks
+ * - the `jobtext-jobad` layout (verified live 2026-11-08 and 2026-12-08;
+ *   employer-branded templates still take the passthrough path):
+ *   company in a sidebar card (the header metadata item is the fallback),
+ *   location as a header metadata item, employment facts and dates
+ *   in sidebar `<dt>`/`<dd>` cards, and the ad itself in one
+ *   `jobtext-jobad__body` section - the only part read as the description, so
+ *   site navigation and the cookie banner never become posting text;
+ * - the older jobindex-native shape, recognisable by its `jd-*` facts blocks
  *   (jd-deadline, jd-location, ...), with the company as the `<title>`
  *   prefix ("COMPANY - Job title");
  * - an external ATS passthrough (hr-manager/Talentech and similar), where
@@ -172,7 +205,8 @@ function bodyText(html: string): string | null {
  * storing that broke /scrape's "store a URL that resolves to the posting".
  */
 export function parseDetailPage(html: string, url: string, id: string): DetailResult {
-  const isNative = html.includes('class="jd-')
+  const isJobtext = html.includes('class="jobtext-jobad')
+  const isNative = !isJobtext && html.includes('class="jd-')
 
   const ogTitle = metaContent(html, "og:title")
   const itempropName = metaContent(html, "name")
@@ -183,11 +217,22 @@ export function parseDetailPage(html: string, url: string, id: string): DetailRe
     throw new Error("Failed to parse job listing HTML")
   }
 
-  // Company: only the native shape carries one - as the <title> prefix,
-  // "VELLIV - Udvikler til Camunda/AWS". Require the suffix to be the job
-  // title so an unrelated <title> never becomes a company name.
+  const visible = visibleHtml(html)
   let company: string | null = null
-  if (isNative) {
+  if (isJobtext) {
+    // The sidebar company card names the employer itself; the header item can
+    // read "Jobindex søger for <employer>" on recruitment ads, so it is the
+    // fallback for ads without a card.
+    const card = visible.match(
+      /<([a-z][a-z0-9]*)(?=[\s>])(?=[^<>]*class="vp-card__name")[^<>]*>((?:(?!<\/?div\b)[\s\S]){0,300}?)<\/\1>/i,
+    )
+    company =
+      fragmentText(card?.[2]) ??
+      (jobtextMeta(visible, "Virksomhed")?.replace(/^Jobindex\s+søger\s+for\s+/i, "") || null)
+  } else if (isNative) {
+    // The native shape carries the company as the <title> prefix,
+    // "VELLIV - Udvikler til Camunda/AWS". Require the suffix to be the job
+    // title so an unrelated <title> never becomes a company name.
     const titleTag = html.match(/<title>([\s\S]*?)<\/title>/i)
     const pageTitle = titleTag ? decodeHtmlEntities(titleTag[1]).replace(/\s+/g, " ").trim() : ""
     if (pageTitle.endsWith(` - ${title}`)) {
@@ -201,12 +246,21 @@ export function parseDetailPage(html: string, url: string, id: string): DetailRe
   let hours: string | null = null
   let description: string | null = null
 
-  if (isNative) {
+  if (isJobtext) {
+    location = jobtextMeta(visible, "Lokation")
+    employmentType = fragmentText(jobtextFact(visible, ["Ansættelsestype", "Ansættelsesform"]))
+    hours = fragmentText(jobtextFact(visible, ["Ugentlig arbejdstid"]))
+    // "Snarest muligt" (as soon as possible) carries no date and stays null.
+    const due = jobtextFact(visible, ["Ansøgningsfrist"])
+    deadline = toIsoDate(due?.match(/<time[^>]+datetime="([^"]+)"/)?.[1] ?? fragmentText(due))
+    const body = extractDivContent(visible, "jobtext-jobad__body", "section")
+    description = body ? bodyText(body) : null
+  } else if (isNative) {
     location = jdBlockValue(html, "jd-location")
     deadline = toIsoDate(jdBlockValue(html, "jd-deadline"))
     employmentType = jdBlockValue(html, "jd-type")
     hours = jdBlockValue(html, "jd-workhours")
-    const desc = extractDivContent(visibleHtml(html), "jd-description")
+    const desc = extractDivContent(visible, "jd-description")
     description = desc
       ? decodeHtmlEntities(stripTags(desc)).replace(/\s+/g, " ").trim() || null
       : null
