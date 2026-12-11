@@ -139,6 +139,11 @@ describe("parseDetailPage - external ATS passthrough shape", () => {
     expect(job.company).toBeNull();
   });
 
+  test("decodes each entity in the title once, so escaped entities stay literal", () => {
+    const html = `<h1>&amp;lt;b&amp;gt; &#38;amp; &#x26;nbsp; &constructor; &aring;</h1>`;
+    expect(parseDetailPage(html, `${JOBANNONCE_URL}h1`, "h1").title).toBe("&lt;b&gt; &amp; &nbsp; &constructor; å");
+  });
+
   test("extracts the workplace widget location", () => {
     expect(job.location).toBe("Fredericia");
   });
