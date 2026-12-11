@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  clean,
   locationToCityIds,
   parseJobCards,
   parseJobDetail,
@@ -109,4 +110,8 @@ test("detail ids: ids, slugs and kariyer.net URLs only", () => {
 test("hidden markup and invisible characters never reach output", () => {
   expect(visibleHtml('a<span style="display:none">secret</span>b<!-- c -->')).toBe("ab");
   expect(stripInvisible({ t: "a​b‮c\u{E0041}" })).toEqual({ t: "abc" });
+});
+
+test("clean decodes each entity once, so double-escaped text stays literal", () => {
+  expect(clean("<p>&#38;amp; &#x26;amp; &amp;lt;b&amp;gt;</p>")).toBe("&amp; &amp; &lt;b&gt;");
 });
