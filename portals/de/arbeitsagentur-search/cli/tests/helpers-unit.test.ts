@@ -158,6 +158,7 @@ describe("output hygiene", () => {
 
   test("double-encoded entities decode once", () => {
     expect(cleanDescription("&amp;lt;b&amp;gt;")).toBe("&lt;b&gt;")
+    expect(cleanDescription("&#38;amp; &#x26;amp;")).toBe("&amp; &amp;")
   })
 
   test("invisible characters are stripped from every string, recursively", () => {
