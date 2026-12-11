@@ -5,6 +5,7 @@ import { clean, decodeHtmlEntities, stripTags } from "../src/helpers.ts"
 describe("HTML hygiene", () => {
   test("&amp; is decoded once, so an escaped entity stays literal", () => {
     expect(decodeHtmlEntities("&amp;lt;b&amp;gt; &amp;amp;")).toBe("&lt;b&gt; &amp;")
+    expect(decodeHtmlEntities("&#38;amp; &#x26;amp;")).toBe("&amp; &amp;")
   })
 
   test("numeric whitespace references do not bring back tabs or line breaks", () => {

@@ -40,6 +40,7 @@ describe("parseJobs on captured result pages", () => {
 
   test("decodes one level of escaping per pass", () => {
     expect(decodeHtmlEntities("&amp;lt;b&amp;gt; &amp;#233;")).toBe("&lt;b&gt; &#233;")
+    expect(decodeHtmlEntities("&#38;amp; &#x26;amp;")).toBe("&amp; &amp;")
   })
 
   test("a page with no cards parses to an empty list", () => {
