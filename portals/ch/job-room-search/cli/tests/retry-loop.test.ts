@@ -104,16 +104,41 @@ describe("retry loop", () => {
   });
 
   test("every request carries an AbortSignal with the 15s timeout", async () => {
-    let seenSignal: AbortSignal | null = null;
+    // Stub AbortSignal.timeout so the duration itself is asserted. Reading it
+    // back off a live signal is not possible, so without this the test could
+    // only prove that some signal was passed, whatever its timeout.
+    const realTimeout = AbortSignal.timeout;
+    const timeoutsRequested: number[] = [];
+    AbortSignal.timeout = ((ms: number) => {
+      timeoutsRequested.push(ms);
+      return realTimeout.call(AbortSignal, ms);
+    }) as typeof AbortSignal.timeout;
+
+    // A retryable failure first, so the contract is asserted across attempts
+    // rather than on one lone successful request.
+    const seenSignals: (AbortSignal | null)[] = [];
+    let attempt = 0;
     globalThis.fetch = (async (_url: string, init: RequestInit) => {
-      seenSignal = (init.signal as AbortSignal) ?? null;
-      return new Response("[]", { status: 200 });
+      seenSignals.push((init.signal as AbortSignal) ?? null);
+      attempt += 1;
+      return attempt === 1
+        ? new Response("", { status: 503 })
+        : new Response("[]", { status: 200 });
     }) as unknown as typeof globalThis.fetch;
 
-    await getJson("https://www.job-room.ch/jobadservice/api/jobAdvertisements/x");
+    try {
+      await getJson("https://www.job-room.ch/jobadservice/api/jobAdvertisements/x");
+    } finally {
+      AbortSignal.timeout = realTimeout;
+    }
 
-    expect(seenSignal).toBeInstanceOf(AbortSignal);
-    expect(seenSignal!.aborted).toBe(false);
+    expect(seenSignals.length).toBe(2);
+    for (const signal of seenSignals) {
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal!.aborted).toBe(false);
+    }
+    // One fresh 15s timeout per attempt, not one reused across the retry loop.
+    expect(timeoutsRequested).toEqual([15000, 15000]);
   });
 
   test("the identifying User-Agent is sent, not a browser string", async () => {
