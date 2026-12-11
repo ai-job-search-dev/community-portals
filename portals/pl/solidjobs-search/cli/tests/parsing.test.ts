@@ -191,6 +191,7 @@ describe("parseJobDetail", () => {
 describe("htmlToText", () => {
   test("decodes entities once (no double-decoding)", () => {
     expect(htmlToText("<p>&amp;lt;tag&amp;gt;</p>")).toBe("&lt;tag&gt;")
+    expect(htmlToText("<p>&#38;amp; &#x26;amp;</p>")).toBe("&amp; &amp;")
   })
 })
 
