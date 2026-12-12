@@ -45,7 +45,8 @@ SEARCH FLAGS
   --proximity <miles>     Search radius around --location. Reed default is 10.
   --jobage <days>         Posted within N days. Reed buckets this server-side
                           (Today / 3 days / week / 2 weeks / month); the CLI
-                          then re-filters to the exact number of days.
+                          then re-filters to the exact number of days. Over 30
+                          days no server filter is sent.
   --permanent             Permanent roles only.
   --remote                Remote-working roles only.
   --page <n>              1-indexed page (Reed pages server-side, ~25/page).
@@ -100,9 +101,18 @@ async function main(): Promise<number> {
   const flags = parseFlags(argv)
   const cmd = (flags._ as string[])[0]
 
-  if (!cmd || flags.help || flags.h) {
+  if (flags.help !== undefined && flags.help !== true) {
+    writeError("--help is a switch and takes no value", "INVALID_ARGUMENT")
+    return 1
+  }
+  if (flags.help === true) {
     process.stdout.write(HELP)
-    return cmd ? 0 : 1
+    return 0
+  }
+  if (!cmd) {
+    // A bare invocation is a usage error: show the help, exit 1.
+    process.stdout.write(HELP)
+    return 1
   }
   const known = KNOWN[cmd]
   if (!known) {

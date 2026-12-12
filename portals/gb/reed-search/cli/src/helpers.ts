@@ -3,6 +3,9 @@
 // ---------------------------------------------------------------------------
 
 /** A detail argument that is neither a Reed job id nor a reed.co.uk posting URL. */
+/** A posting page that loaded but carries no JobPosting JSON-LD. */
+export class ParseError extends Error {}
+
 export class BadIdError extends Error {
   constructor(input: string) {
     super(`"${input.slice(0, 200)}" is not a Reed job id (e.g. 57246865) or a reed.co.uk/jobs/<slug>/<id> URL`)
@@ -156,32 +159,47 @@ export function cleanDeep<T>(value: T, keepNewlines = false): T {
   return value
 }
 
+// Named entities decoded by name. Looked up as own properties only, so a name
+// such as `&constructor;` stays literal instead of reaching Object.prototype.
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  pound: "£", euro: "€", copy: "©", reg: "®", trade: "™",
+  hellip: "…", mdash: "—", ndash: "–", bull: "•", middot: "·",
+  lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
+  eacute: "é", egrave: "è", ecirc: "ê", euml: "ë", aacute: "á", agrave: "à",
+  acirc: "â", auml: "ä", ouml: "ö", uuml: "ü", ccedil: "ç", ntilde: "ñ", szlig: "ß",
+}
+
 /**
- * Strip tags and decode entities so a description reads as plain text.
+ * Decode HTML entities in ONE pass, so each entity is decoded exactly once:
+ * `&amp;lt;` stays `&lt;` rather than turning into a real `<`. Names not in
+ * the table stay literal.
+ */
+export function decodeEntities(s: string): string {
+  const cp = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "")
+  return s.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z][a-zA-Z0-9]*));/g, (whole, dec, hex, name) => {
+    if (dec !== undefined) return cp(parseInt(dec, 10))
+    if (hex !== undefined) return cp(parseInt(hex, 16))
+    return Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name]! : whole
+  })
+}
+
+/**
+ * Strip tags, then decode entities once, so a description reads as plain text.
  *
- * Entities are decoded BEFORE tags are stripped, then again afterwards. Some
- * portals (Greenhouse among them) return their description as *escaped* HTML —
- * `&lt;p&gt;` rather than `<p>` — so stripping first would find no tags to
- * remove and the decode would then surface the markup as visible text. The
- * second pass catches entities that were only ever inside the text.
+ * Reed's JSON-LD description and its search cards are real HTML (checked
+ * 2026-12-12: raw `<p>`, no `&lt;p&gt;`), so tags come off first and entities
+ * are decoded last. That order keeps literal text such as `&lt; 2 years&gt;`
+ * as `< 2 years>` instead of deleting it as if it were a tag. Only real tags
+ * (`<` followed by a letter, `/` or `!`) are removed.
  */
 export function htmlToText(html: string): string {
-  const cp = (n: number) => (n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "")
-  const decode = (s: string) =>
-    s
-      .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&#(\d+);/g, (_, d) => cp(parseInt(d, 10)))
-      .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, h) => cp(parseInt(h, 16)))
-      // &amp; last: decoding it first would turn "&amp;lt;" into a real "<".
-      .replace(/&amp;/g, "&")
-  return decode(decode(html)
-      .replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
+  return decodeEntities(html
+      .replace(/<\s*(script|style)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
       .replace(/<\s*br\s*\/?\s*>/gi, "\n")
       .replace(/<\s*\/\s*(p|div|li|h[1-6]|tr)\s*>/gi, "\n")
-      .replace(/<\s*li[^>]*>/gi, "- ")
-      .replace(/<[^>]+>/g, ""))
+      .replace(/<\s*li\b[^>]*>/gi, "- ")
+      .replace(/<\/?[a-zA-Z!][^>]*>/g, ""))
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]{2,}/g, " ")
     .trim()
@@ -261,10 +279,15 @@ const DATE_OFFSETS: Array<[number, string]> = [
   [1, "Today"], [3, "LastThreeDays"], [7, "LastWeek"], [14, "LastTwoWeeks"], [30, "LastMonth"],
 ]
 
-function offsetForDays(days: number | undefined): string | null {
+/**
+ * The tightest bucket that covers `days`. Beyond Reed's largest bucket (30
+ * days) no server-side filter is sent at all, and the exact cut is made
+ * client-side, so `--jobage 90` can still return a 60-day-old posting.
+ */
+export function offsetForDays(days: number | undefined): string | null {
   if (!days) return null
   for (const [n, v] of DATE_OFFSETS) if (days <= n) return v
-  return "LastMonth"
+  return null
 }
 
 function stripTags(s: string): string {
@@ -300,10 +323,13 @@ export function parseReedDate(raw: string, now = new Date()): string | null {
     const months = ["january","february","march","april","may","june",
                     "july","august","september","october","november","december"]
     const mi = months.findIndex((m) => m.startsWith(dm[2]!.slice(0, 3)))
-    if (mi >= 0) {
-      let d = new Date(Date.UTC(now.getUTCFullYear(), mi, parseInt(dm[1]!, 10)))
+    const dd = parseInt(dm[1]!, 10)
+    // Date.UTC rolls "32 July" over to 1 August: refuse a day the month lacks.
+    // A leap year is assumed so "29 February" is never refused outright.
+    if (mi >= 0 && dd >= 1 && dd <= new Date(Date.UTC(2024, mi + 1, 0)).getUTCDate()) {
+      let d = new Date(Date.UTC(now.getUTCFullYear(), mi, dd))
       // Tolerate a day of clock skew before deciding it must be last year.
-      if (d.getTime() > now.getTime() + day) d = new Date(Date.UTC(now.getUTCFullYear() - 1, mi, parseInt(dm[1]!, 10)))
+      if (d.getTime() > now.getTime() + day) d = new Date(Date.UTC(now.getUTCFullYear() - 1, mi, dd))
       return d.toISOString()
     }
   }
@@ -391,7 +417,11 @@ export function buildSearchUrl(o: ReedSearchOpts): string {
 export async function search(o: ReedSearchOpts): Promise<JobCard[]> {
   const html = await fetchWithRetry(
     buildSearchUrl(o), "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", UA)
-  if (html === null) return []
+  // A search page that 404s or comes back blank means the endpoint changed or
+  // the board is down. Say so rather than report zero results. (A search with
+  // no matches is a normal 200 page with no cards.)
+  if (html === null) throw new Error("Reed's search page returned 404 (the endpoint may have changed)")
+  if (html.trim() === "") throw new Error("Reed's search page came back empty")
   let jobs = parseCards(html)
   // Reed's own date filter is coarse (buckets, not days), so re-apply exactly.
   jobs = jobs.filter((j) => withinDays(j.date, o.jobage))
@@ -460,8 +490,9 @@ export async function fetchDetail(idOrUrl: string): Promise<JobDetail | null> {
   const html = await fetchWithRetry(url, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", UA)
   if (html === null) return null
   const ld = extractJobPostingLd(html)
-  if (!ld) return null
-  const id = /\/(\d+)(?:[/?#]|$)/.exec(url)?.[1] ?? idOrUrl
+  if (!ld) throw new ParseError("The posting page has no JobPosting structured data (the page may have changed)")
+  // The id is the LAST path segment: a slug can itself be numeric.
+  const id = /\/(\d+)\/?$/.exec(new URL(url).pathname)?.[1] ?? idOrUrl
   return {
     id,
     title: cleanField(ld.title) ?? "",

@@ -51,7 +51,9 @@ describe("buildSearchUrl", () => {
     expect(buildSearchUrl({ page: 1, jobage: 3 })).toContain("datecreatedoffset=LastThreeDays")
     expect(buildSearchUrl({ page: 1, jobage: 7 })).toContain("datecreatedoffset=LastWeek")
     expect(buildSearchUrl({ page: 1, jobage: 14 })).toContain("datecreatedoffset=LastTwoWeeks")
-    expect(buildSearchUrl({ page: 1, jobage: 90 })).toContain("datecreatedoffset=LastMonth")
+    expect(buildSearchUrl({ page: 1, jobage: 30 })).toContain("datecreatedoffset=LastMonth")
+    // Beyond Reed's largest bucket no server filter is sent; the CLI filters exactly.
+    expect(buildSearchUrl({ page: 1, jobage: 90 })).not.toContain("datecreatedoffset")
   })
 
   test("omits the offset entirely when no jobage is given", () => {

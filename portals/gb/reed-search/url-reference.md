@@ -89,11 +89,15 @@ a results page returns false positives from `BreadcrumbList.itemListElement`.
 4. **Card dates are relative and year-less.** `parseReedDate` handles
    `N hr(s)/minute(s) ago`, `Today`, `Yesterday`, `N day/week/month(s) ago` and
    bare `D Month`, rolling a would-be-future bare date back one year. It returns
-   `null` rather than guessing on anything else.
+   `null` rather than guessing on anything else, including a day the month
+   doesn't have (`32 July`, `31 April`).
 5. **`company` is the advertiser.** Frequently a recruitment agency rather than
    the employer.
 6. **`datecreatedoffset` is bucketed**, so `--jobage 5` sends `LastWeek` and the
-   CLI re-filters client-side to exactly 5 days.
+   CLI re-filters client-side to exactly 5 days. Above 30 days no bucket covers
+   the request, so none is sent and the client-side filter does all the work.
+7. **Descriptions are real HTML** (checked 2026-12-12: raw `<p>`, no `&lt;p&gt;`),
+   so tags are stripped first and entities decoded once, last.
 
 ## Official API (not used)
 

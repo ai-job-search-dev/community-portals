@@ -87,7 +87,9 @@ out-of-range numbers are errors, never silently ignored.
 Search results carry the contract fields plus `salary` (Reed's own free-text
 string, e.g. `"£600 - £630 per day"` or `"Competitive salary"`) and `promoted`.
 **`detail` additionally returns `deadline` and `employmentType`**, taken from the
-posting's schema.org JSON-LD.
+posting's schema.org JSON-LD. Its JSON is the posting object itself, with the
+contract fields at the top level. A posting that 404s gives `NOT_FOUND`; a page
+that loads without JobPosting data gives `PARSE_FAILED`.
 
 ## Notes and quirks
 
@@ -96,6 +98,8 @@ posting's schema.org JSON-LD.
 - **`--jobage` is enforced twice.** Reed's own filter only offers buckets
   (Today / 3 days / week / 2 weeks / month), so the CLI sends the tightest
   bucket that covers your request and then re-filters to the exact day count.
+  Beyond 30 days, Reed's largest bucket, it sends no server filter and only
+  re-filters, so older postings still come back.
 - **Search cards carry no description.** Reed only shows a teaser in the list.
   `detail` fetches the posting and reads its JSON-LD, which is where the full
   description, the real application deadline (`validThrough`) and the employment

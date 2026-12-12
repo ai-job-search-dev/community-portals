@@ -36,7 +36,7 @@ describe.skipIf(process.env.PORTAL_LIVE_TESTS !== "1")("reed-search live smoke",
     const data = parseJSON<SearchResponse>(await runCLI(["search", "-q", "data scientist", "-l", "London", "--limit", "25"]))
     for (const job of data.results) {
       for (const v of [job.title, job.company, job.location]) {
-        if (typeof v === "string") expect(v).not.toMatch(/&(#[0-9a-fA-F]|amp;|lt;|gt;|quot;)/)
+        if (typeof v === "string") expect(v).not.toMatch(/&(#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/)
       }
     }
   })
