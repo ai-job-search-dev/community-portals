@@ -55,7 +55,7 @@ Query syntax: Reed parses boolean keywords. `OR` widens, `NOT` excludes, bare wo
 | `--query`, `-q <text>` | Keywords. Reed matches title **and** description. |
 | `--location`, `-l <text>` | UK town or city, e.g. `London`, `Manchester`. |
 | `--proximity <miles>` | Radius around `--location`, 0 to 1000. Reed's own default is 10. |
-| `--jobage <days>` | Card date within N days. The card date can be a later refresh, not the original posting date; see the notes below. |
+| `--jobage <days>` | Card date within N days. The card date can be a later refresh, not the original posting date, and a card with no readable date is kept; see the notes below. |
 | `--permanent` | Permanent roles only. |
 | `--remote` | Remote-working roles only. |
 | `--page <n>` | 1-indexed page, 1 to 1000. Reed pages server-side, ~25 per page. |
@@ -99,7 +99,8 @@ that loads without JobPosting data gives `PARSE_FAILED`.
   (Today / 3 days / week / 2 weeks / month), so the CLI sends the tightest
   bucket that covers your request and then re-filters to the exact day count.
   Beyond 30 days, Reed's largest bucket, it sends no server filter and only
-  re-filters, so older postings still come back.
+  re-filters, so older postings still come back. A card whose date is missing
+  or can't be parsed is kept rather than dropped, so check `date` for `null`.
 - **Search cards carry no description.** Reed only shows a teaser in the list.
   `detail` fetches the posting and reads its JSON-LD, which is where the full
   description, the real application deadline (`validThrough`) and the employment
