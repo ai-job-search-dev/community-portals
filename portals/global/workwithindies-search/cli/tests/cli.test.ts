@@ -50,6 +50,16 @@ describe("search through the real CLI with saved responses", () => {
     expect(detail.result.exitCode).toBe(1)
     expect(JSON.parse(detail.result.stderr).code).toBe("FEED_UNAVAILABLE")
   })
+
+  test("a 200 page that is not RSS (challenge, maintenance) is an error, not an empty result", async () => {
+    const page = { "/careers/rss.xml": "maintenance.html" }
+    const { result } = await runWithFixtures(["search"], page)
+    expect(result.exitCode).toBe(1)
+    expect(JSON.parse(result.stderr).code).toBe("FEED_UNAVAILABLE")
+    const detail = await runWithFixtures(["detail", "veelpoot-quest-designer"], page)
+    expect(detail.result.exitCode).toBe(1)
+    expect(JSON.parse(detail.result.stderr).code).toBe("FEED_UNAVAILABLE")
+  })
 })
 
 describe("detail through the real CLI with saved responses", () => {

@@ -3,6 +3,7 @@ import {
   CATEGORIES,
   FEED_URL,
   ageInDays,
+  isRssFeed,
   matchesQuery,
   parseFeed,
   searchableText,
@@ -59,8 +60,8 @@ function renderTable(cards: JobCard[]): string {
 export async function runSearch(opts: SearchOpts): Promise<number> {
   try {
     const feed = await textFetch(FEED_URL)
-    if (!feed) {
-      writeError(`The feed ${FEED_URL} is unavailable or empty (404 or no body)`, "FEED_UNAVAILABLE")
+    if (!feed || !isRssFeed(feed)) {
+      writeError(`The feed ${FEED_URL} is unavailable, empty or not RSS (404, no body, or a challenge/maintenance page)`, "FEED_UNAVAILABLE")
       return 1
     }
     const all = stripInvisible(parseFeed(feed))

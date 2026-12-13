@@ -4,6 +4,7 @@ import {
   normalizeSlug,
   parseFeed,
   postingUrl,
+  isRssFeed,
   textFetch,
   toDetail,
   writeError,
@@ -27,8 +28,8 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
   }
   try {
     const feed = await textFetch(FEED_URL)
-    if (!feed) {
-      writeError(`The feed ${FEED_URL} is unavailable or empty (404 or no body), so the posting cannot be looked up`, "FEED_UNAVAILABLE")
+    if (!feed || !isRssFeed(feed)) {
+      writeError(`The feed ${FEED_URL} is unavailable, empty or not RSS (404, no body, or a challenge/maintenance page), so the posting cannot be looked up`, "FEED_UNAVAILABLE")
       return 1
     }
     const card = stripInvisible(parseFeed(feed)).find((c) => c.id === slug)
