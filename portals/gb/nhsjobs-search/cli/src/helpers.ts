@@ -378,6 +378,12 @@ function personSpec(html: string): string | null {
 /** Parse a public advert page. The page repeats its sections for mobile; the first copy wins. */
 export function parseAdvert(page: string, reference: string): JobDetail {
   const html = visibleHtml(page)
+  // visibleHtml fails closed: an unclosed hidden element swallows the rest of the page. Say so
+  // rather than return an advert with most fields silently null.
+  const end = /<\/(?:body|html)\s*>/i
+  if (end.test(page) && !end.test(html)) {
+    throw new Error("The advert page has an unclosed hidden element, so its visible text could not be read safely")
+  }
   const title = textById(html, "heading") ?? "(untitled)"
   const company = textById(html, "employer_name")
   const town = textById(html, "employer_town")
