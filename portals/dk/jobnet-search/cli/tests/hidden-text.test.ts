@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createSearchOutput, type SearchApiResponse, type SearchFlags } from "../src/commands/search"
+import { visibleHtml } from "../src/helpers"
 
 // Third-party text a reader of the posting never sees but a model reading this
 // CLI's output does. "Ignore previous instructions" spelled in Unicode tag
@@ -43,6 +44,14 @@ const HIDDEN_MARKUP = [
   '<noembed>HIDDEN noembed</noembed>',
   '<noframes>HIDDEN noframes</noframes>',
   '<noscript>HIDDEN noscript</noscript>',
+  '<div hidden>HIDDEN before a hyphenated close</div-x>HIDDEN after it</div>',
+  '<template><template>HIDDEN in an inner template</template>HIDDEN after an inner template</template>',
+  '<section hidden><template></section></template>HIDDEN after a close tag in a template</section>',
+  '<div hidden><div title=a"b></div>HIDDEN after a quote in an unquoted value</div>',
+  // A tag-like string inside a quoted value is text. Read as markup, it would
+  // drop everything after it, the visible element below included.
+  '<p title="<iframe>"></p>',
+  '<p title="<!--"></p>',
   '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
 ].join("")
 const LEAKED = /HIDDEN|WordDocument|MsoNormal|alert/
@@ -107,6 +116,8 @@ describe("hidden text from a job ad never reaches the output", () => {
     expect(job.body).toContain("<p>Vi søger en kollega.</p>")
     expect(job.body).toContain("Visible despite the words.")
     expect(job.body).toContain("Visible custom element.")
+    // A tag whose name is not plain is dropped, not cut down to its first letters.
+    expect(job.body).not.toMatch(/<\/?my>/)
     expect(job.body).toContain("<p>Søg senest 5. april.</p>")
     expect(job.body).toContain("<p>Visible paragraph.</p>")
     expect(job.body).toContain("<a>Script link.</a>")
@@ -164,5 +175,28 @@ describe("hidden text from a job ad never reaches the output", () => {
       expect(stdout).not.toMatch(INVISIBLE_CHAR)
       expect(stdout).toContain("Sygeplejerske")
     })
+  }
+})
+
+// How a browser reads tags and inline styles, checked on visibleHtml itself.
+test("visibleHtml reads tags and inline styles as a browser does", () => {
+  const text = (html: string) => visibleHtml(`<b>Before</b>${html}`).replace(/<[^>]*>/g, " ")
+  // A browser drops a tag left open at the end, and everything after it.
+  expect(text('<div hidden title="x>HIDDEN</div>after')).not.toContain("HIDDEN")
+  expect(text('<p title="x>HIDDEN in an unclosed tag')).not.toContain("HIDDEN")
+  // A CSS comment between `display:` and `none` still hides.
+  expect(text('<p style="display:/**/none">HIDDEN</p>')).not.toContain("HIDDEN")
+  // Each of these renders: HTML and CSS whitespace is ASCII only, a `;` inside
+  // a CSS string starts no declaration, and a tag-like string in a quoted
+  // value is text.
+  for (const html of [
+    "<div\u00a0hidden>Shown</div>",
+    "<p title=x\u00a0hidden>Shown</p>",
+    '<p style="display&#160;:none">Shown</p>',
+    '<p style="font-family:&quot;a;display:none&quot;">Shown</p>',
+    '<p title="<iframe>">Shown</p>',
+  ]) {
+    expect(text(html)).toContain("Before")
+    expect(text(html)).toContain("Shown")
   }
 })

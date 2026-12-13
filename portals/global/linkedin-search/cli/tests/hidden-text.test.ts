@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runSearch } from "../src/commands/search";
+import { visibleHtml } from "../src/helpers";
 
 // Third-party text a reader of the posting never sees but a model reading this
 // CLI's output does. "Ignore previous instructions" spelled in Unicode tag
@@ -38,6 +39,14 @@ const HIDDEN_MARKUP = [
   '<noembed>HIDDEN noembed</noembed>',
   '<noframes>HIDDEN noframes</noframes>',
   '<noscript>HIDDEN noscript</noscript>',
+  '<div hidden>HIDDEN before a hyphenated close</div-x>HIDDEN after it</div>',
+  '<template><template>HIDDEN in an inner template</template>HIDDEN after an inner template</template>',
+  '<section hidden><template></section></template>HIDDEN after a close tag in a template</section>',
+  '<div hidden><div title=a"b></div>HIDDEN after a quote in an unquoted value</div>',
+  // A tag-like string inside a quoted value is text. Read as markup, it would
+  // drop everything after it, the visible element below included.
+  '<p title="<iframe>"></p>',
+  '<p title="<!--"></p>',
   '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
 ].join("");
 const LEAKED = /HIDDEN|WordDocument|MsoNormal|alert/;
@@ -139,4 +148,27 @@ test("search drops invisible characters from card text", async () => {
   expect(code).toBe(0);
   expect(stdout).not.toMatch(INVISIBLE_CHAR);
   expect(JSON.parse(stdout).results[0].title).toBe("Data Engineer");
+});
+
+// How a browser reads tags and inline styles, checked on visibleHtml itself.
+test("visibleHtml reads tags and inline styles as a browser does", () => {
+  const text = (html: string) => visibleHtml(`<b>Before</b>${html}`).replace(/<[^>]*>/g, " ");
+  // A browser drops a tag left open at the end, and everything after it.
+  expect(text('<div hidden title="x>HIDDEN</div>after')).not.toContain("HIDDEN");
+  expect(text('<p title="x>HIDDEN in an unclosed tag')).not.toContain("HIDDEN");
+  // A CSS comment between `display:` and `none` still hides.
+  expect(text('<p style="display:/**/none">HIDDEN</p>')).not.toContain("HIDDEN");
+  // Each of these renders: HTML and CSS whitespace is ASCII only, a `;` inside
+  // a CSS string starts no declaration, and a tag-like string in a quoted
+  // value is text.
+  for (const html of [
+    "<div\u00a0hidden>Shown</div>",
+    "<p title=x\u00a0hidden>Shown</p>",
+    '<p style="display&#160;:none">Shown</p>',
+    '<p style="font-family:&quot;a;display:none&quot;">Shown</p>',
+    '<p title="<iframe>">Shown</p>',
+  ]) {
+    expect(text(html)).toContain("Before");
+    expect(text(html)).toContain("Shown");
+  }
 });

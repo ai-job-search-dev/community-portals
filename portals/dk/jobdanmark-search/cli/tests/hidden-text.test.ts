@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { autocomplete } from "../src/commands/autocomplete";
 import { detail } from "../src/commands/detail";
 import { normalizeItem } from "../src/commands/search";
+import { visibleHtml } from "../src/helpers";
 
 // Third-party text a reader of the posting never sees but a model reading this
 // CLI's output does. "Ignore previous instructions" spelled in Unicode tag
@@ -36,6 +37,14 @@ const HIDDEN_MARKUP = [
   '<noembed>HIDDEN noembed</noembed>',
   '<noframes>HIDDEN noframes</noframes>',
   '<noscript>HIDDEN noscript</noscript>',
+  '<div hidden>HIDDEN before a hyphenated close</div-x>HIDDEN after it</div>',
+  '<template><template>HIDDEN in an inner template</template>HIDDEN after an inner template</template>',
+  '<section hidden><template></section></template>HIDDEN after a close tag in a template</section>',
+  '<div hidden><div title=a"b></div>HIDDEN after a quote in an unquoted value</div>',
+  // A tag-like string inside a quoted value is text. Read as markup, it would
+  // drop everything after it, the visible element below included.
+  '<p title="<iframe>"></p>',
+  '<p title="<!--"></p>',
   // &#39; rather than Word's &quot;: node-html-parser decodes the JSON-LD
   // script's text, and a bare `"` would end the JSON string.
   '<my_el style="font-family:&#39;Calibri&#39;">Visible custom element.</my_el>',
@@ -75,6 +84,14 @@ const RENDERED_PAGE = `<!doctype html>
     </ul>
   </body>
 </html>`;
+
+// The current layout puts the prose straight into .job-details-body, separated
+// by <br>, so any element in it reaches the description, not only p and li.
+const RENDERED_BODY_PAGE = RENDERED_PAGE.replace(
+  "<ul><li>identificere",
+  `<div class="job-details-body">Vi s&#xF8;ger en udvikler.<br>${HIDDEN_MARKUP}<br>Send din ans&#xF8;gning.</div>
+      <ul><li>identificere`,
+);
 
 const originalFetch = globalThis.fetch;
 const originalLog = console.log;
@@ -123,6 +140,16 @@ describe("hidden text from a posting never reaches the output", () => {
     expect(job.description).toContain("identificere relevante datasæt og muligheder");
   });
 
+  test("rendered body: hidden markup of any element never reaches the description", async () => {
+    const stdout = await runDetail(RENDERED_BODY_PAGE);
+    expect(stdout).not.toMatch(INVISIBLE_CHAR);
+    const job = JSON.parse(stdout);
+    expect(job.description).not.toMatch(LEAKED);
+    expect(job.description).toContain("Vi søger en udvikler.");
+    expect(job.description).toContain("Visible custom element.");
+    expect(job.description).toContain("Send din ansøgning.");
+  });
+
   test("autocomplete strips invisible characters from suggestions in every format", async () => {
     const body = JSON.stringify([
       { title: "Stillingsbetegnelser", items: [{ id: `1${INVISIBLE}`, text: `Data${INVISIBLE} Engineer`, value: 11, category: "title", slug: "data-engineer" }] },
@@ -154,4 +181,27 @@ describe("hidden text from a posting never reaches the output", () => {
     expect(result.title).toBe("Softwareudvikler");
     expect(result.company).toBe("Statens It");
   });
+});
+
+// How a browser reads tags and inline styles, checked on visibleHtml itself.
+test("visibleHtml reads tags and inline styles as a browser does", () => {
+  const text = (html: string) => visibleHtml(`<b>Before</b>${html}`).replace(/<[^>]*>/g, " ");
+  // A browser drops a tag left open at the end, and everything after it.
+  expect(text('<div hidden title="x>HIDDEN</div>after')).not.toContain("HIDDEN");
+  expect(text('<p title="x>HIDDEN in an unclosed tag')).not.toContain("HIDDEN");
+  // A CSS comment between `display:` and `none` still hides.
+  expect(text('<p style="display:/**/none">HIDDEN</p>')).not.toContain("HIDDEN");
+  // Each of these renders: HTML and CSS whitespace is ASCII only, a `;` inside
+  // a CSS string starts no declaration, and a tag-like string in a quoted
+  // value is text.
+  for (const html of [
+    "<div\u00a0hidden>Shown</div>",
+    "<p title=x\u00a0hidden>Shown</p>",
+    '<p style="display&#160;:none">Shown</p>',
+    '<p style="font-family:&quot;a;display:none&quot;">Shown</p>',
+    '<p title="<iframe>">Shown</p>',
+  ]) {
+    expect(text(html)).toContain("Before");
+    expect(text(html)).toContain("Shown");
+  }
 });

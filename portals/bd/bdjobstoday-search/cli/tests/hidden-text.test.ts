@@ -199,6 +199,13 @@ const BROWSER_HIDDEN = [
   '<noembed>HIDDEN noembed</noembed>',
   '<noframes>HIDDEN noframes</noframes>',
   '<noscript>HIDDEN noscript</noscript>',
+  '<div hidden>HIDDEN before a hyphenated close</div-x>HIDDEN after it</div>',
+  '<template><template>HIDDEN in an inner template</template>HIDDEN after an inner template</template>',
+  '<div hidden><div title=a"b></div>HIDDEN after a quote in an unquoted value</div>',
+  // A tag-like string inside a quoted value is text. Read as markup, it would
+  // drop everything after it, the visible element below included.
+  '<p title="<iframe>"></p>',
+  '<p title="<!--"></p>',
   '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
 ].join("");
 
@@ -210,4 +217,31 @@ test("a posting's description drops what a browser hides, keeping the visible te
   const d = parseJobDetail(page, "294233");
   expect(JSON.stringify(d)).not.toContain("HIDDEN");
   expect(d.description).toContain("Visible custom element.");
+});
+
+// How a browser reads tags and inline styles, checked on visibleHtml itself.
+test("visibleHtml reads tags and inline styles as a browser does", () => {
+  const text = (html: string) => visibleHtml(`<b>Before</b>${html}`).replace(/<[^>]*>/g, " ");
+  // A browser drops a tag left open at the end, and everything after it.
+  expect(text('<div hidden title="x>HIDDEN</div>after')).not.toContain("HIDDEN");
+  expect(text('<p title="x>HIDDEN in an unclosed tag')).not.toContain("HIDDEN");
+  // A CSS comment between `display:` and `none` still hides.
+  expect(text('<p style="display:/**/none">HIDDEN</p>')).not.toContain("HIDDEN");
+  // HTMLRewriter does not keep template content apart, so a close tag inside a
+  // template ends the hidden region early; visibleHtml then fails closed and
+  // drops the rest, which keeps the hidden text out.
+  expect(text("<section hidden><template></section></template>HIDDEN</section>")).not.toContain("HIDDEN");
+  // Each of these renders: HTML and CSS whitespace is ASCII only, a `;` inside
+  // a CSS string starts no declaration, and a tag-like string in a quoted
+  // value is text.
+  for (const html of [
+    "<div\u00a0hidden>Shown</div>",
+    "<p title=x\u00a0hidden>Shown</p>",
+    '<p style="display&#160;:none">Shown</p>',
+    '<p style="font-family:&quot;a;display:none&quot;">Shown</p>',
+    '<p title="<iframe>">Shown</p>',
+  ]) {
+    expect(text(html)).toContain("Before");
+    expect(text(html)).toContain("Shown");
+  }
 });
