@@ -124,40 +124,89 @@ export function stripInvisible<T>(value: T): T {
 // Quoted attribute values may hold `>` or a close-tag string; neither ends the tag.
 const ATTRS = String.raw`(?:[^>"']|"[^"]*"|'[^']*')*`
 
+// As in the HTML tokenizer, a tag name runs from an ASCII letter up to
+// whitespace, `/` or `>`, so `my_el` and `w:p` are names too. A name never
+// takes those characters, so where it ends is never in doubt.
+const TAG_NAME = String.raw`[a-zA-Z][^\s/>]*`
+
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"])
+
+// Elements whose content is raw text a browser never renders: scripts and
+// styles, the fallback inside <iframe>/<noembed>/<noframes>, and <noscript>,
+// which shows only with scripting off.
+const RAW_TEXT_TAGS = "script|style|iframe|noembed|noframes|noscript"
+
+// Every named character reference that decodes to ASCII. With numeric
+// references, these are all a hiding declaration can be spelled with.
+const ASCII_REFS = new Map(Object.entries({
+  Tab: "\t", NewLine: "\n", excl: "!", quot: '"', QUOT: '"', num: "#", dollar: "$", percnt: "%",
+  amp: "&", AMP: "&", apos: "'", lpar: "(", rpar: ")", ast: "*", midast: "*", plus: "+",
+  comma: ",", period: ".", sol: "/", colon: ":", semi: ";", lt: "<", LT: "<", equals: "=",
+  gt: ">", GT: ">", quest: "?", commat: "@", lsqb: "[", lbrack: "[", bsol: "\\", rsqb: "]",
+  rbrack: "]", Hat: "^", lowbar: "_", UnderBar: "_", grave: "`", DiacriticalGrave: "`",
+  lcub: "{", lbrace: "{", verbar: "|", vert: "|", VerticalLine: "|", rcub: "}", rbrace: "}",
+  fjlig: "fj",
+}))
+
+/** Decode the character references in an attribute value that can matter to CSS, as a browser does before CSS reads it. */
+function decodeAttrValue(value: string): string {
+  return value.replace(/&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([a-zA-Z][a-zA-Z0-9]*);)/g, (ref, hex, dec, name) => {
+    if (name !== undefined) return ASCII_REFS.get(name) ?? ref
+    const cp = hex !== undefined ? parseInt(hex, 16) : parseInt(dec, 10)
+    return cp > 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : "\uFFFD"
+  })
+}
+
+const HIDING_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\b/i
 
 /** Whether an opening tag's attributes keep it from rendering: `hidden`, or an inline style that hides it. */
 function isHiddenTag(attrs: string): boolean {
   for (const m of attrs.matchAll(/([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) {
     const name = m[1].toLowerCase()
-    const value = m[2] ?? m[3] ?? m[4] ?? ""
     if (name === "hidden") return true
-    if (name === "style" && /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\b/i.test(value)) {
-      return true
-    }
+    // A browser decodes character references in the value before CSS reads
+    // it, so `display&#58;none` hides exactly like `display:none`.
+    if (name === "style" && HIDING_STYLE.test(decodeAttrValue(m[2] ?? m[3] ?? m[4] ?? ""))) return true
   }
   return false
 }
 
 /**
- * Drop markup a browser never renders - comments, <script>/<style>/<template>
- * blocks, and elements marked hidden - before tags are stripped. Copied from
- * community-portals' linkedin-search.
+ * Drop markup a browser never renders - comments (including Word's
+ * conditional ones), <script>/<style> blocks, the fallback content of
+ * <iframe>/<noembed>/<noframes>/<noscript>, <template> content, and elements
+ * marked hidden - before tags are stripped. A plain tag strip keeps their
+ * text, which hands the model words the posting's reader never saw. CSS-only
+ * tricks (off-screen, zero font size) need a renderer and are not caught here.
  */
 export function visibleHtml(html: string): string {
   const src = html
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
-    .replace(/<(script|style|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
-  const open = new RegExp(`<([a-zA-Z][a-zA-Z0-9-]*)(\\s${ATTRS})?>`, "g")
+    // Match the whole opening tag first, so a `>` or close tag inside a quoted
+    // attribute does not end it; then the loose form, which still drops a block
+    // whose opening tag has an unclosed quote (failing closed).
+    .replace(new RegExp(String.raw`<(${RAW_TEXT_TAGS})(?![^\s/>])${ATTRS}>[\s\S]*?(?:<\/\1\s*>|$)`, "gi"), "")
+    .replace(new RegExp(String.raw`<(${RAW_TEXT_TAGS})(?![^\s/>])[^>]*>[\s\S]*?(?:<\/\1\s*>|$)`, "gi"), "")
+  // One pass, collecting what is kept: slicing the string per hidden element
+  // would make a page full of them quadratic. HTML lets `/` separate the name
+  // from the first attribute (`<div/hidden>`).
+  const open = new RegExp(`<(${TAG_NAME})([\\s/]${ATTRS})?>`, "g")
   const kept: string[] = []
   let from = 0
   let m: RegExpExecArray | null
   while ((m = open.exec(src)) !== null) {
-    if (!m[2] || !isHiddenTag(m[2])) continue
     const tag = m[1].toLowerCase()
+    // <template> content is parsed like any markup but never rendered.
+    if (tag !== "template" && !(m[2] && isHiddenTag(m[2]))) continue
     let end = open.lastIndex
     if (!VOID_TAGS.has(tag)) {
-      const same = new RegExp(`<(/?)([a-zA-Z][a-zA-Z0-9-]*)${ATTRS}>`, "g")
+      // Skip to the matching close tag, counting nested same-name elements; a
+      // `/>` does not close a non-void element. An unclosed hidden element runs
+      // to the end: failing closed drops visible text, failing open would leak
+      // the hidden text. Every tag is matched whole, so a close tag inside a
+      // quoted attribute is skipped, and by its whole name, so `</div_x>` does
+      // not close a <div>.
+      const same = new RegExp(`<(/?)(${TAG_NAME})(?:[\\s/]${ATTRS})?>`, "g")
       same.lastIndex = end
       end = src.length
       let depth = 1

@@ -30,6 +30,20 @@ const HIDDEN_MARKUP = [
   '<a href=" JavaScript:alert(2)">Spaced script link.</a>',
   '<a href="&#106;avascript:alert(3)">Encoded script link.</a>',
   '<a href="https://example.com/apply?a=1&amp;b=2">Apply here.</a>',
+  // Hidden in a browser, but each got past the regex helper: a character
+  // reference in the style, a tag name outside [a-zA-Z0-9-], a close tag whose
+  // name only starts like the hidden element's, and fallback content of
+  // elements whose body is never rendered.
+  '<p style="display&#58;none">HIDDEN behind a numeric reference</p>',
+  '<p style="display&colon;none">HIDDEN behind a named reference</p>',
+  '<my_el hidden>HIDDEN in an underscored tag</my_el>',
+  '<w:p hidden>HIDDEN in a prefixed tag</w:p>',
+  '<div hidden>HIDDEN before a near-namesake close</div_x>HIDDEN after it</div>',
+  '<iframe>HIDDEN iframe fallback</iframe>',
+  '<noembed>HIDDEN noembed</noembed>',
+  '<noframes>HIDDEN noframes</noframes>',
+  '<noscript>HIDDEN noscript</noscript>',
+  '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
 ].join("")
 const LEAKED = /HIDDEN|WordDocument|MsoNormal|alert/
 const INVISIBLE_CHAR = /[\u{E0000}-\u{E007F}‮​⁦\u001B﻿]/u
@@ -92,6 +106,7 @@ describe("hidden text from a job ad never reaches the output", () => {
     expect(job.body).not.toMatch(LEAKED)
     expect(job.body).toContain("<p>Vi søger en kollega.</p>")
     expect(job.body).toContain("Visible despite the words.")
+    expect(job.body).toContain("Visible custom element.")
     expect(job.body).toContain("<p>Søg senest 5. april.</p>")
     expect(job.body).toContain("<p>Visible paragraph.</p>")
     expect(job.body).toContain("<a>Script link.</a>")
@@ -103,6 +118,7 @@ describe("hidden text from a job ad never reaches the output", () => {
     expect(stdout).not.toMatch(INVISIBLE_CHAR)
     expect(stdout).not.toMatch(LEAKED)
     expect(stdout).toContain("Visible despite the words.")
+    expect(stdout).toContain("Visible custom element.")
   })
 
   test("search output strips invisible characters from employer-supplied fields", () => {

@@ -19,6 +19,20 @@ const HIDDEN_MARKUP = [
   "<span hidden>HIDDEN attribute</span>",
   "<span hidden><span/>HIDDEN nested</span>HIDDEN after a nested self-close</span>",
   '<p style="mso-hide:all">HIDDEN in Word</p>',
+  // Hidden in a browser, but each got past the regex helper: a character
+  // reference in the style, a tag name outside [a-zA-Z0-9-], a close tag whose
+  // name only starts like the hidden element's, and fallback content of
+  // elements whose body is never rendered.
+  '<p style="display&#58;none">HIDDEN behind a numeric reference</p>',
+  '<p style="display&colon;none">HIDDEN behind a named reference</p>',
+  '<my_el hidden>HIDDEN in an underscored tag</my_el>',
+  '<w:p hidden>HIDDEN in a prefixed tag</w:p>',
+  '<div hidden>HIDDEN before a near-namesake close</div_x>HIDDEN after it</div>',
+  '<iframe>HIDDEN iframe fallback</iframe>',
+  '<noembed>HIDDEN noembed</noembed>',
+  '<noframes>HIDDEN noframes</noframes>',
+  '<noscript>HIDDEN noscript</noscript>',
+  '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
 ].join("");
 const LEAKED = /HIDDEN|MsoNormal|alert/;
 const INVISIBLE_CHAR = /[\u{E0000}-\u{E007F}‮​⁦\u001B﻿]/u;
@@ -66,6 +80,7 @@ test("detail output drops hidden markup and invisible characters from the descri
     const out = await capture(page, () => runDetail({ id: "900001", format }));
     expect(out).toContain("Visible line");
     expect(out).toContain("Second line");
+    expect(out).toContain("Visible custom element.");
     expect(out).not.toMatch(LEAKED);
     expect(out).not.toMatch(INVISIBLE_CHAR);
   }

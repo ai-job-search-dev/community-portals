@@ -131,6 +131,28 @@ export function stripInvisible<T>(value: T): T {
 const NEVER_RENDERED = new Set(["script", "style", "template", "noscript", "iframe", "noembed", "noframes"])
 const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"])
 const MAX_HIDDEN_DEPTH = 256
+
+// Every named character reference that decodes to ASCII. With numeric
+// references, these are all a hiding declaration can be spelled with.
+const ASCII_REFS = new Map(Object.entries({
+  Tab: "\t", NewLine: "\n", excl: "!", quot: '"', QUOT: '"', num: "#", dollar: "$", percnt: "%",
+  amp: "&", AMP: "&", apos: "'", lpar: "(", rpar: ")", ast: "*", midast: "*", plus: "+",
+  comma: ",", period: ".", sol: "/", colon: ":", semi: ";", lt: "<", LT: "<", equals: "=",
+  gt: ">", GT: ">", quest: "?", commat: "@", lsqb: "[", lbrack: "[", bsol: "\\", rsqb: "]",
+  rbrack: "]", Hat: "^", lowbar: "_", UnderBar: "_", grave: "`", DiacriticalGrave: "`",
+  lcub: "{", lbrace: "{", verbar: "|", vert: "|", VerticalLine: "|", rcub: "}", rbrace: "}",
+  fjlig: "fj",
+}))
+
+/** Decode the character references in an attribute value that can matter to CSS, as a browser does before CSS reads it. */
+function decodeAttrValue(value: string): string {
+  return value.replace(/&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([a-zA-Z][a-zA-Z0-9]*);)/g, (ref, hex, dec, name) => {
+    if (name !== undefined) return ASCII_REFS.get(name) ?? ref
+    const cp = hex !== undefined ? parseInt(hex, 16) : parseInt(dec, 10)
+    return cp > 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : "\uFFFD"
+  })
+}
+
 const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\b/i
 
 /**
@@ -152,8 +174,10 @@ const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|ms
  * region that it reads as empty (`<svg/><section hidden/>`,
  * `<section hidden><svg/><section/>`), or nesting deeper than MAX_HIDDEN_DEPTH.
  * No live board page carries hidden elements, so in practice only injected
- * markup reaches that path. A style holding a character reference counts as
- * hiding, since browsers decode more references than decodeHtmlEntities does.
+ * markup reaches that path. HTMLRewriter hands back attribute values
+ * undecoded, so a style's character references are decoded before it is read,
+ * as a browser does: `display&#58;none` hides, and Word's
+ * `font-family:&quot;Calibri&quot;` does not.
  *
  * `aria-hidden` is intentionally not treated as hidden: it removes text from
  * the accessibility tree, not from the page.
@@ -180,7 +204,7 @@ export function visibleHtml(html: string): string {
         const hidden =
           NEVER_RENDERED.has(tag) ||
           el.hasAttribute("hidden") ||
-          (style !== null && (style.includes("&") || HIDDEN_STYLE.test(style)))
+          (style !== null && HIDDEN_STYLE.test(decodeAttrValue(style)))
         if (open === 0 && !hidden) return
         if (open === 0) el.remove()
         if (!el.canHaveContent) {

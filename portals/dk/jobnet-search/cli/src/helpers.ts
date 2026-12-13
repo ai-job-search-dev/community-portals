@@ -67,7 +67,39 @@ export function stripInvisible<T>(value: T): T {
 
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"])
 
-const RAW_TEXT_TAGS = new Set(["script", "style"])
+// Elements whose content is raw text a browser never renders: scripts and
+// styles, the fallback inside <iframe>/<noembed>/<noframes>, and <noscript>,
+// which shows only with scripting off.
+const RAW_TEXT_TAGS = new Set(["script", "style", "iframe", "noembed", "noframes", "noscript"])
+
+// As in the HTML tokenizer, a tag name runs from an ASCII letter up to
+// whitespace, `/` or `>`, so `my_el` and `w:p` are names too. A name never
+// takes those characters, so where it ends is never in doubt.
+const TAG_NAME = String.raw`[a-zA-Z][^\s/>]*`
+
+// Every named character reference that decodes to ASCII. With numeric
+// references, these are all a hiding declaration can be spelled with.
+const ASCII_REFS = new Map(Object.entries({
+  Tab: "\t", NewLine: "\n", excl: "!", quot: '"', QUOT: '"', num: "#", dollar: "$", percnt: "%",
+  amp: "&", AMP: "&", apos: "'", lpar: "(", rpar: ")", ast: "*", midast: "*", plus: "+",
+  comma: ",", period: ".", sol: "/", colon: ":", semi: ";", lt: "<", LT: "<", equals: "=",
+  gt: ">", GT: ">", quest: "?", commat: "@", lsqb: "[", lbrack: "[", bsol: "\\", rsqb: "]",
+  rbrack: "]", Hat: "^", lowbar: "_", UnderBar: "_", grave: "`", DiacriticalGrave: "`",
+  lcub: "{", lbrace: "{", verbar: "|", vert: "|", VerticalLine: "|", rcub: "}", rbrace: "}",
+  fjlig: "fj",
+}))
+
+/** Decode the character references in an attribute value that can matter to CSS, as a browser does before CSS reads it. */
+function decodeAttrValue(value: string): string {
+  return value.replace(/&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([a-zA-Z][a-zA-Z0-9]*);)/g, (ref, hex, dec, name) => {
+    if (name !== undefined) return ASCII_REFS.get(name) ?? ref
+    const cp = hex !== undefined ? parseInt(hex, 16) : parseInt(dec, 10)
+    return cp > 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : "\uFFFD"
+  })
+}
+
+const HIDING_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\b/i
+
 
 function attributes(attrs: string): Array<[string, string]> {
   return [...attrs.matchAll(/([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)].map((m) => [
@@ -81,7 +113,9 @@ function isHiddenTag(attrs: Array<[string, string]>): boolean {
   return attrs.some(
     ([name, value]) =>
       name === "hidden" ||
-      (name === "style" && /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\b/i.test(value)),
+      // A browser decodes character references in the value before CSS reads
+      // it, so `display&#58;none` hides exactly like `display:none`.
+      (name === "style" && HIDING_STYLE.test(decodeAttrValue(value))),
   )
 }
 
@@ -96,15 +130,17 @@ function isWebUrl(href: string): boolean {
 
 /**
  * Drop markup a browser never renders - comments (including Word's
- * conditional ones), <script>/<style>/<template> blocks, elements marked
- * hidden, and every attribute but an http(s) href - before tags are stripped. A plain
- * tag strip keeps their text, which hands the model words the posting's
- * reader never saw. CSS-only tricks (off-screen, zero font size) need a
- * renderer and are not caught here.
+ * conditional ones), <script>/<style> blocks, the fallback content of
+ * <iframe>/<noembed>/<noframes>/<noscript>, <template> content, elements
+ * marked hidden, and every attribute but an http(s) href - before tags are
+ * stripped. A plain tag strip keeps their text, which hands the model words
+ * the posting's reader never saw. CSS-only tricks (off-screen, zero font size)
+ * need a renderer and are not caught here. Only a plain tag name is written
+ * back out; a tag with any other name is dropped and its text kept.
  */
 export function visibleHtml(html: string): string {
   // Quoted attribute values may hold `>` or a close tag; an unterminated one runs to the end, as in a browser.
-  const token = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'>])*)(?:>|$)/g
+  const token = new RegExp(String.raw`<!--[\s\S]*?(?:-->|$)|<(\/?)(${TAG_NAME})((?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'>])*)(?:>|$)`, "g")
   // One pass, collecting what is kept: slicing the string per hidden element
   // would make a page full of them quadratic.
   const kept: string[] = []
@@ -133,8 +169,9 @@ export function visibleHtml(html: string): string {
     kept.push(html.slice(from, m.index))
     from = end
     if (!tag || RAW_TEXT_TAGS.has(tag)) continue
+    const plain = /^[a-z][a-z0-9-]*$/.test(tag)
     if (close) {
-      kept.push(`</${tag}>`)
+      if (plain) kept.push(`</${tag}>`)
       continue
     }
     const attrs = attributes(rawAttrs)
@@ -145,6 +182,7 @@ export function visibleHtml(html: string): string {
       }
       continue
     }
+    if (!plain) continue
     const href = attrs.find(([attr]) => attr === "href")?.[1]
     kept.push(href === undefined || !isWebUrl(href) ? `<${tag}>` : `<${tag} href="${href.replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}">`)
   }

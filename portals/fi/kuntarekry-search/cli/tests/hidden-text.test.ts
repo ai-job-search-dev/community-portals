@@ -26,6 +26,20 @@ const HIDDEN_MARKUP = [
   '<script data-x="></script>">alert("HIDDEN script after a quoted close tag")</script>',
   '<style title=">">p { color: red } HIDDEN style after a quoted gt</style>',
   '<p aria-hidden="true" title="a hidden gem">Visible despite the words.</p>',
+  // Hidden in a browser, but each got past the regex helper: a character
+  // reference in the style, a tag name outside [a-zA-Z0-9-], a close tag whose
+  // name only starts like the hidden element's, and fallback content of
+  // elements whose body is never rendered.
+  '<p style="display&#58;none">HIDDEN behind a numeric reference</p>',
+  '<p style="display&colon;none">HIDDEN behind a named reference</p>',
+  '<my_el hidden>HIDDEN in an underscored tag</my_el>',
+  '<w:p hidden>HIDDEN in a prefixed tag</w:p>',
+  '<div hidden>HIDDEN before a near-namesake close</div_x>HIDDEN after it</div>',
+  '<iframe>HIDDEN iframe fallback</iframe>',
+  '<noembed>HIDDEN noembed</noembed>',
+  '<noframes>HIDDEN noframes</noframes>',
+  '<noscript>HIDDEN noscript</noscript>',
+  '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
 ].join("")
 const LEAKED = /HIDDEN|alert/
 
@@ -43,6 +57,7 @@ test("detail drops hidden markup and invisible characters, keeping the visible t
   expect(job.title).toBe("Korkeakouluharjoittelija varhaiskasvatuksen hallintoon")
   expect(job.description).not.toMatch(LEAKED)
   expect(job.description).toContain("Visible despite the words.")
+  expect(job.description).toContain("Visible custom element.")
   expect(job.description).toContain("Haemme Vaasan kaupungin")
 })
 

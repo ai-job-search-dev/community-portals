@@ -25,6 +25,20 @@ const HIDDEN_MARKUP = [
   "<span hidden/>HIDDEN in a self-closed non-void</span>",
   "<span hidden><span/>HIDDEN nested</span>HIDDEN after a nested self-close</span>",
   '<p aria-hidden="true" title="a hidden gem">Visible despite the words.</p>',
+  // Hidden in a browser, but each got past the regex helper: a character
+  // reference in the style, a tag name outside [a-zA-Z0-9-], a close tag whose
+  // name only starts like the hidden element's, and fallback content of
+  // elements whose body is never rendered.
+  '<p style="display&#58;none">HIDDEN behind a numeric reference</p>',
+  '<p style="display&colon;none">HIDDEN behind a named reference</p>',
+  '<my_el hidden>HIDDEN in an underscored tag</my_el>',
+  '<w:p hidden>HIDDEN in a prefixed tag</w:p>',
+  '<div hidden>HIDDEN before a near-namesake close</div_x>HIDDEN after it</div>',
+  '<iframe>HIDDEN iframe fallback</iframe>',
+  '<noembed>HIDDEN noembed</noembed>',
+  '<noframes>HIDDEN noframes</noframes>',
+  '<noscript>HIDDEN noscript</noscript>',
+  '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
 ].join("");
 const LEAKED = /HIDDEN|WordDocument|MsoNormal|alert/;
 const INVISIBLE_CHAR = /[\u{E0000}-\u{E007F}‮​⁦\u001B﻿]/u;
@@ -93,6 +107,7 @@ test("detail JSON drops hidden markup and invisible characters, keeping the visi
   expect(job.description).not.toMatch(LEAKED);
   expect(job.description).toContain("Location : Fully remote (Europe)\n");
   expect(job.description).toContain("Visible despite the words.");
+  expect(job.description).toContain("Visible custom element.");
   // The real description container's class list includes overflow-hidden.
   expect(job.description).toContain("Designing and building agentic & multi-agent systems\nDeveloping");
 });
@@ -102,6 +117,7 @@ test("detail plain output is cleaned the same way", async () => {
   expect(stdout).not.toMatch(INVISIBLE_CHAR);
   expect(stdout).not.toMatch(LEAKED);
   expect(stdout).toContain("Visible despite the words.");
+  expect(stdout).toContain("Visible custom element.");
 });
 
 test("search drops invisible characters from card text", async () => {

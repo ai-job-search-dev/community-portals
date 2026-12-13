@@ -1,6 +1,7 @@
 import "./no-network";
 import { expect, test } from "bun:test";
-import { parseJobCards, stripInvisible, visibleHtml } from "../src/helpers";
+import { parseJobCards, parseJobDetail, stripInvisible, visibleHtml } from "../src/helpers";
+import { fixture } from "./helpers";
 
 // Third-party text a reader of the posting never sees but a model reading this
 // CLI's output does. "Ignore previous instructions" spelled in Unicode tag
@@ -182,4 +183,31 @@ test("visibleHtml stays fast on deep nesting inside a hidden element", () => {
   const out = visibleHtml(`<div hidden>${"<div>".repeat(50000)}${"</div>".repeat(50000)}</div><p>after</p>`);
   expect(performance.now() - start).toBeLessThan(500);
   expect(out).not.toContain("<div");
+});
+
+// Hidden in a browser, but each got past the regex helper: a character
+// reference in the style, a tag name outside [a-zA-Z0-9-], a close tag whose
+// name only starts like the hidden element's, and fallback content of
+// elements whose body is never rendered.
+const BROWSER_HIDDEN = [
+  '<p style="display&#58;none">HIDDEN behind a numeric reference</p>',
+  '<p style="display&colon;none">HIDDEN behind a named reference</p>',
+  '<my_el hidden>HIDDEN in an underscored tag</my_el>',
+  '<w:p hidden>HIDDEN in a prefixed tag</w:p>',
+  '<div hidden>HIDDEN before a near-namesake close</div_x>HIDDEN after it</div>',
+  '<iframe>HIDDEN iframe fallback</iframe>',
+  '<noembed>HIDDEN noembed</noembed>',
+  '<noframes>HIDDEN noframes</noframes>',
+  '<noscript>HIDDEN noscript</noscript>',
+  '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
+].join("");
+
+test("a posting's description drops what a browser hides, keeping the visible text", async () => {
+  const page = (await fixture("detail.html")).replace(
+    "<u>Organization Information</u>",
+    `${BROWSER_HIDDEN}<u>Organization Information</u>`,
+  );
+  const d = parseJobDetail(page, "294233");
+  expect(JSON.stringify(d)).not.toContain("HIDDEN");
+  expect(d.description).toContain("Visible custom element.");
 });
