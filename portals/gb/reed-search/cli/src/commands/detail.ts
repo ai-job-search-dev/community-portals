@@ -1,14 +1,16 @@
-import { BadIdError, ParseError, cleanDeep, fetchDetail, stripControl, writeError } from "../helpers.js"
+import { BadIdError, ParseError, cleanOutput, fetchDetail, writeError } from "../helpers.js"
 
 export interface DetailOpts { id: string; format: string }
 
 export async function runDetail(o: DetailOpts): Promise<number> {
   try {
-    const job = await fetchDetail(o.id)
-    if (!job) {
+    const raw = await fetchDetail(o.id)
+    if (!raw) {
       writeError(`No posting found for "${o.id.slice(0, 200)}".`, "NOT_FOUND")
       return 1
     }
+    // The output boundary: every format reads the cleaned value.
+    const job = cleanOutput(raw, true)
     if (o.format === "plain") {
       const lines = [
         job.title,
@@ -20,9 +22,9 @@ export async function runDetail(o: DetailOpts): Promise<number> {
         "",
         job.description ?? "(no description)",
       ].filter((l, i) => l !== "" || i === 6)
-      process.stdout.write(stripControl(lines.join("\n"), true) + "\n")
+      process.stdout.write(lines.join("\n") + "\n")
     } else {
-      process.stdout.write(JSON.stringify(cleanDeep(job, true), null, 2) + "\n")
+      process.stdout.write(JSON.stringify(job, null, 2) + "\n")
     }
     return 0
   } catch (e) {

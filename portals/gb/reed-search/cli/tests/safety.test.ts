@@ -46,6 +46,23 @@ describe("robots.txt guard", () => {
       "https://www.reed.co.uk/%61pi/jobs",
     ]) expect(isDisallowedPath(url)).toBe(true)
   })
+
+  test("robots rules match as prefix and substring patterns, not whole keys", () => {
+    for (const url of [
+      "https://www.reed.co.uk/jobs/x?directjobid=1", // /*?directjob
+      "https://www.reed.co.uk/jobs/xbuy?path=1", // /*buy?path
+      "https://www.reed.co.uk/jobs/x?a=1&q=sortBy=1", // /jobs/*?*sortBy=
+    ]) expect(isDisallowedPath(url)).toBe(true)
+  })
+
+  test("pattern checks leave ordinary search and posting URLs alone", () => {
+    for (const url of [
+      "https://www.reed.co.uk/jobs/data-scientist-jobs-in-london?keywords=data&pageno=2",
+      "https://www.reed.co.uk/jobs/buyer/57246865",
+      "https://www.reed.co.uk/jobs/buyer-jobs?keywords=buyer",
+      "https://www.reed.co.uk/jobs/x/1?source=searchResults&jobid=1",
+    ]) expect(isDisallowedPath(url)).toBe(false)
+  })
 })
 
 describe("detail argument", () => {

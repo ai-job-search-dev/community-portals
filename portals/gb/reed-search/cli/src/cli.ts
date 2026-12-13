@@ -43,7 +43,9 @@ SEARCH FLAGS
   --query, -q <text>      Keywords. Reed searches title and description.
   --location, -l <text>   UK town/city, e.g. "London", "Manchester".
   --proximity <miles>     Search radius around --location. Reed default is 10.
-  --jobage <days>         Posted within N days. Reed buckets this server-side
+  --jobage <days>         Card date within N days (the card date can be a
+                          later refresh, not the first posting; detail gives
+                          the original datePosted). Reed buckets this server-side
                           (Today / 3 days / week / 2 weeks / month); the CLI
                           then re-filters to the exact number of days. Over 30
                           days no server filter is sent.

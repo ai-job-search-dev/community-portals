@@ -112,6 +112,20 @@ describe("detail", () => {
     await expect(fetchDetail("57246865")).rejects.toBeInstanceOf(ParseError)
   })
 
+  test("a JobPosting under @graph or with an array @type is found", async () => {
+    const graph = `<html><script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        { "@type": "WebPage", name: "Page" },
+        { "@type": ["JobPosting", "Thing"], title: "Graph Role", hiringOrganization: { name: "Acme" } },
+      ],
+    })}</script></html>`
+    stub([new Response(graph, { status: 200 })])
+    const job = await fetchDetail("57246865")
+    expect(job?.title).toBe("Graph Role")
+    expect(job?.company).toBe("Acme")
+  })
+
   test("the id is the last path segment, even under a numeric slug", async () => {
     stub([new Response(postingPage("Data Scientist"), { status: 200 })])
     const job = await fetchDetail("https://www.reed.co.uk/jobs/2026/57246865")

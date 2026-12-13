@@ -90,7 +90,9 @@ a results page returns false positives from `BreadcrumbList.itemListElement`.
    `N hr(s)/minute(s) ago`, `Today`, `Yesterday`, `N day/week/month(s) ago` and
    bare `D Month`, rolling a would-be-future bare date back one year. It returns
    `null` rather than guessing on anything else, including a day the month
-   doesn't have (`32 July`, `31 April`).
+   doesn't have (`32 July`, `31 April`). The card date can be a later refresh
+   rather than the first posting (job 57246865: card 2026-12-04, JSON-LD
+   `datePosted` 2026-08-17), and `--jobage` filters on the card date.
 5. **`company` is the advertiser.** Frequently a recruitment agency rather than
    the employer.
 6. **`datecreatedoffset` is bucketed**, so `--jobage 5` sends `LastWeek` and the

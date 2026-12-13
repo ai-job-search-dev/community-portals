@@ -30,7 +30,7 @@ and one per `detail` call), and don't use it to collect listings in bulk.
 **robots.txt** (read 2026-12-12) gives AnthropicBot an explicit `Allow: /`, and
 the group it shares with `*` disallows `/api/`, `/handlers/`, `/linkclicked.html`,
 `/salary-checker`, `/authentication/`, `/enquiries`, `/auth/error/`, parts of
-`/courses/`, and the parameters `?sourceInternal=`, `?directjob`,
+`/courses/`, `/*buy?path`, and the parameters `?sourceInternal=`, `?directjob`,
 `multipleParentSectorIds=` and `/jobs/*?*sortBy=`. This skill stays off all of
 them: it only requests `/jobs` search and posting pages on `www.reed.co.uk`,
 never sends `sortBy`, and refuses any other host or disallowed URL, including as a
@@ -55,7 +55,7 @@ Query syntax: Reed parses boolean keywords. `OR` widens, `NOT` excludes, bare wo
 | `--query`, `-q <text>` | Keywords. Reed matches title **and** description. |
 | `--location`, `-l <text>` | UK town or city, e.g. `London`, `Manchester`. |
 | `--proximity <miles>` | Radius around `--location`, 0 to 1000. Reed's own default is 10. |
-| `--jobage <days>` | Posted within N days. See the bucketing note below. |
+| `--jobage <days>` | Card date within N days. The card date can be a later refresh, not the original posting date; see the notes below. |
 | `--permanent` | Permanent roles only. |
 | `--remote` | Remote-working roles only. |
 | `--page <n>` | 1-indexed page, 1 to 1000. Reed pages server-side, ~25 per page. |
@@ -114,7 +114,9 @@ that loads without JobPosting data gives `PARSE_FAILED`.
 - **Dates on search cards are relative and year-less** — `"1 hr ago"`,
   `"Yesterday"`, `"3 days ago"`, `"31 July"`. The CLI normalises all of these to
   ISO, rolling a bare date back a year when it would otherwise fall in the
-  future. `detail` returns Reed's exact `datePosted` instead.
+  future. The card date can be a later refresh rather than the first posting
+  (job 57246865: card 2026-12-04, `datePosted` 2026-08-17), and `--jobage`
+  filters on it. `detail` returns Reed's original `datePosted`.
 - **The detail URL's slug is decorative.** `/jobs/<anything>/<id>` serves the
   posting; only `/jobs/<id>` with no slug segment 404s. `detail` takes a bare id
   or a `reed.co.uk/jobs/<slug>/<id>` URL, and drops the URL's tracking parameters.
