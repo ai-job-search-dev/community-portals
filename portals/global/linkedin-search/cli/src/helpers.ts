@@ -69,8 +69,8 @@ export interface JobDetail extends JobCard {
    * "closed": the top card renders LinkedIn's closed banner.
    * "open": the top card renders an Apply button.
    * "likely-closed": a job top card rendered, but with neither banner nor
-   *   Apply button. LinkedIn stopped showing the closed banner to guests;
-   *   a missing Apply button is the remaining guest-visible signal.
+   *   Apply button. LinkedIn does not always show the closed banner to
+   *   guests; then a missing Apply button is the remaining signal.
    * "unknown": no job top card at all (consent wall, markup drift).
    */
   applyState: ApplyState
@@ -354,20 +354,21 @@ export function parseJobDetail(html: string, id: string): JobDetail {
   //   <figure class="closed-job closed-job__flavor topcard__flavor-row">
   //     <figcaption ...>No longer accepting applications</figcaption>
   //   </figure>
-  // there; that class and its visible text are the only markers real closed
-  // pages carry (verified against live guest pages, 2026-08-09). The search
+  // there; that class and its visible text are the only banner markers real
+  // closed pages carry (verified against live guest pages, 2026-08-09). The search
   // stops where the description markup begins: recruiter boilerplate quotes
   // these phrases, and a false CLOSED talks a user out of a live job.
   // Absence of the banner is absence of evidence, not proof the posting is
   // open - markup drift or a consent-walled response also renders no banner -
-  // so isActive: true means only "no closed banner found".
+  // so the checks below decide; isActive: true means "open" or "unknown".
   // Match the description class as a token anywhere in the class list, as
   // extractDivContent does: a class placed before it must not push the
   // boundary off and turn the whole page (description included) into topcard.
   const descStart = html.search(/class="[^"]*\b(?:show-more-less-html__markup|description__text)\b/i)
   const topcard = descStart === -1 ? html : html.slice(0, descStart)
-  // Guest pages verified 2026-11-18: a closed posting no longer renders the
-  // banner, only drops the Apply button. An open posting carries one of:
+  // Closed guest pages checked 2026-11-18 showed no banner but had dropped the
+  // Apply button; posting 4345841651 still showed the banner on 2026-12-08,
+  // so the banner is not always shown. An open posting carries one of:
   //   onsite (Easy Apply): <button class="apply-button ..." data-tracking-control-name="public_jobs_apply-link-onsite">
   //   offsite (employer ATS): <button class="sign-up-modal__outlet ..." data-modal="job-details-topcard-apply-modal">
   //     plus "public_jobs_apply-link-offsite_..." tracking names in the sign-in modal.

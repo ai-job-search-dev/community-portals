@@ -61,6 +61,11 @@ describe("extractDivContent", () => {
     );
   });
 
+  test("matches tags case-insensitively", () => {
+    const html = '<SECTION class="body">Outer <section>inner</section> tail</SECTION>';
+    expect(extractDivContent(html, "body", "section")).toBe("Outer <section>inner</section> tail");
+  });
+
   test("returns null when class not found", () => {
     expect(extractDivContent("<div>no class</div>", "nonexistent")).toBeNull();
   });

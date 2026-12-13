@@ -19,9 +19,9 @@ portals/<country>/<board>-search/
 ## Add a portal
 
 1. Generate it with `/add-portal` in your AI Job Search checkout. That command is the portal contract.
-2. Copy the generated `.agents/skills/<board>-search/` folder to `portals/<country>/<board>-search/` here.
+2. Copy the generated `.agents/skills/<board>-search/` folder to `portals/<country>/<board>-search/` here. `<country>` is the ISO 3166-1 alpha-2 code in lowercase (`gb`, not `uk`), or `global`.
 3. Add yourself as its owner in `.github/CODEOWNERS` (see below).
-4. *Optional, for a new country:* give your country its wingman in the README header. Add its plumage and a 7x5 flag to `assets/mascot/wingmen.json`, then run, with [uv](https://docs.astral.sh/uv/), `uv run --no-project --with-requirements tools/requirements-mascot.txt python tools/build_formation.py`. Countries fly in order of how many portals they have. Skip it and a maintainer will do it.
+4. *Optional:* a country portal joins its country's wingman in the README header formation by itself once it merges, ranked by how many portals the country has. `global` portals do not fly. To give its wingman better plumage or a better 7x5 flag, edit its entry in `assets/mascot/wingmen.json` and preview it with [uv](https://docs.astral.sh/uv/): `uv run --no-project --with-requirements tools/requirements-mascot.txt python tools/build_formation.py --out /tmp/formation.gif`.
 5. Open a PR with a [Conventional Commits](https://www.conventionalcommits.org/) title, e.g. `feat(dk): add jobindex-search`; CI checks it with commitizen, and again on every title edit. CI runs without maintainer approval, unless your GitHub account is new and you have nothing merged here yet. One portal per PR.
 
 Every PR is read before it merges. The bar is not code quality. It is these five things:
