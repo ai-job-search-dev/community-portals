@@ -44,7 +44,7 @@ bun run src/cli.ts detail creature-unity-gameplay-tools-programmer --format plai
 | `--location` | `-l` | Substring of where-from: `anywhere`, `europe`, `PT`. |
 | `--jobage` | | Posted within N days. Items without a parsable date, or dated in the future, are dropped. |
 | `--page` | | Page of the filtered list (25 per page). |
-| `--limit` | `-n` | Cap results emitted. |
+| `--limit` | `-n` | Cap results emitted from the requested page (at most 25). |
 | `--format` | | `json` (default), `table`, `plain`. |
 
 ## Development

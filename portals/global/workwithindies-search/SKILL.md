@@ -50,7 +50,7 @@ When enabled, this skill reads **only the public RSS feed** the site links in it
 bun run .agents/skills/workwithindies-search/cli/src/cli.ts search [-q "<keywords>"] [flags]
 ```
 
-Query syntax: matched client-side over title, company, location, summary and tags; every bare word must appear (anchored to a word start, case-insensitive), double quotes make an exact phrase with word order kept, a leading minus excludes a term; no OR.
+Query syntax: matched client-side over title, company, location, summary and tags; every bare word must appear (anchored to a word start, case-insensitive), double quotes make an exact phrase with word order kept that must sit within one field or tag (also anchored to a word start, so `"unity dev"` matches "Unity Developer"), a leading minus excludes a term; no OR.
 
 Key flags:
 - `--query <text>` / `-q <text>` - keywords. Optional: with no query, every feed posting is a candidate.
@@ -58,7 +58,7 @@ Key flags:
 - `--location <text>` / `-l <text>` - substring of where the job can be done from: `Anywhere`, `Europe`, `PT`, `Copenhagen`.
 - `--jobage <days>` - posted within N days. Feed items without a parsable date are dropped, since their age is unknown, and so are items dated in the future.
 - `--page <n>` - page of the filtered list (25 per page; the feed itself has no paging).
-- `--limit <n>` / `-n <n>` - cap total results emitted.
+- `--limit <n>` / `-n <n>` - cap results emitted from the requested page (pages hold 25, so it never raises that).
 - `--format json|table|plain` - default `json`.
 
 ### Look up one posting
@@ -115,5 +115,5 @@ with exit code `1`.
   does not carry: check the page before applying.
 - Tags hold the category and the engagement (`Full Time`, `Part Time`, `Contract`,
   `Freelance`).
-- The CLI retries 429/5xx with exponential backoff and jitter. It follows no redirect: a moved feed is an error.
+- The CLI retries 429/5xx with exponential backoff and jitter. It follows no redirect: a moved feed is an error. A response that is not RSS (a challenge or maintenance page) is a `FEED_UNAVAILABLE` error, not an empty result.
 - Each value-taking option accepts one value; giving it twice (`-q unity -q unreal`) is a `BAD_ARG` error rather than keeping only the last.

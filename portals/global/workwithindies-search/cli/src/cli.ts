@@ -79,15 +79,16 @@ The feed holds the newest 100 postings (about 6-8 weeks). detail returns the fee
 
 SEARCH FLAGS
   --query, -q <text>      Keywords, matched client-side over title, company, location, summary
-                          and tags: every word must appear, "a phrase" must appear as written,
-                          -word must not appear. Case-insensitive, anchored to word starts.
+                          and tags: every word must appear, "a phrase" must appear as written
+                          within one field or tag, -word must not appear. Case-insensitive,
+                          anchored to word starts ("unity dev" matches "Unity Developer").
   --category, -c <slug>   Only postings tagged with this category:
                           ${Object.keys(CATEGORIES).join(", ")}.
   --location, -l <text>   Substring of where the job can be done from: "Anywhere", "Europe",
                           "PT", "Copenhagen".
   --jobage <days>         Posted within N days (undated and future-dated items are dropped).
   --page <n>              1-indexed page of the filtered list (25 results/page). Default 1.
-  --limit, -n <n>         Cap results emitted (client-side).
+  --limit, -n <n>         Cap results emitted from the requested page (at most 25).
   --format <fmt>          json (default) | table | plain.
 
 EXAMPLES
