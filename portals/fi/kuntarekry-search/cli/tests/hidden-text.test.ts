@@ -108,6 +108,8 @@ test("visibleHtml reads tags and inline styles as a browser does", () => {
     "<p title=x\u00a0hidden>Shown</p>",
     '<p style="display&#160;:none">Shown</p>',
     '<p style="font-family:&quot;a;display:none&quot;">Shown</p>',
+    // An invalid value that only starts with `none` hides nothing.
+    '<p style="display:/**/none-block">Shown</p>',
     '<p title="<iframe>">Shown</p>',
   ]) {
     expect(text(html)).toContain("Before")

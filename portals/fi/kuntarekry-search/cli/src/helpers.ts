@@ -193,8 +193,10 @@ function decodeAttrValue(value: string): string {
 // A CSS comment or string, read left to right so a quote inside a comment, or
 // `/*` inside a string, is not one.
 const CSS_COMMENT_OR_STRING = /\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\[\s\S])*(?:"|$)|'(?:[^'\\\n]|\\[\s\S])*(?:'|$)/g
+// The keyword must end there: `none-block` or `none\9` is another, invalid
+// value, which a browser ignores.
 const HIDING_STYLE = new RegExp(
-  String.raw`(?:^|;)${WS}*(?:display${WS}*:${WS}*none|visibility${WS}*:${WS}*hidden|mso-hide${WS}*:${WS}*all)\b`,
+  String.raw`(?:^|;)${WS}*(?:display${WS}*:${WS}*none|visibility${WS}*:${WS}*hidden|mso-hide${WS}*:${WS}*all)(?![-_a-zA-Z0-9\\]|[^\0-\x7F])`,
   "i",
 )
 
