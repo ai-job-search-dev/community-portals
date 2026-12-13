@@ -60,6 +60,7 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
   try {
     const xml = await boardFetch(buildUrl(opts), "application/xml")
     const page = parseSearchXml(xml)
+    if (page.total === null) throw new Error("The search feed returned no result count; it may have moved or changed")
     let cards = stripInvisible(page.cards)
     if (opts.limit !== undefined) cards = cards.slice(0, opts.limit)
 

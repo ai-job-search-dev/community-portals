@@ -11,7 +11,7 @@ description: >
   in <UK place>, Band 5 / Band 7 / Agenda for Change jobs, health service jobs,
   look up this NHS Jobs advert.
 context: fork
-enabled: true  # NHSBSA publishes the search feed for reuse; the site terms allow personal, non-commercial downloads - read "Personal use only" below
+enabled: false  # NHS Jobs' terms limit downloading its content to personal, non-commercial extracts - read "Personal use only" below before setting true
 allowed-tools: Bash(bun run .agents/skills/nhsjobs-search/cli/src/cli.ts *)
 ---
 

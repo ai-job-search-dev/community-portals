@@ -129,6 +129,16 @@ describe("hidden text never reaches the output", () => {
     expect(j.summary).not.toContain("secret");
   });
 
+  test("a hidden Details heading in the summary can't spoof a field", () => {
+    const tampered = advert.replace(
+      'id="job_overview">',
+      'id="job_overview"><div hidden><h3>Salary</h3><p>X</p></div><div style="display:none"><h3>Band</h3><p>Y</p></div>',
+    );
+    const j = parseAdvert(tampered, "C9201-26-00134");
+    expect(j.salary).toContain("£25,272 a year");
+    expect(j.band).toBe("Band 2");
+  });
+
   test("stripInvisible removes zero-width and tag characters", () => {
     expect(stripInvisible({ t: "a​b\u{E0041}c" })).toEqual({ t: "abc" });
   });

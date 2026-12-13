@@ -54,7 +54,7 @@ export async function boardFetch(url: string, accept: string): Promise<string> {
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const response = await fetch(url, {
       headers: { "User-Agent": UA, Accept: accept, "Accept-Language": "en-GB,en;q=0.9" },
-      redirect: "follow",
+      redirect: "error",
       signal: AbortSignal.timeout(15000),
     })
     if (response.status === 429 || response.status >= 500) {
@@ -376,7 +376,8 @@ function personSpec(html: string): string | null {
 }
 
 /** Parse a public advert page. The page repeats its sections for mobile; the first copy wins. */
-export function parseAdvert(html: string, reference: string): JobDetail {
+export function parseAdvert(page: string, reference: string): JobDetail {
+  const html = visibleHtml(page)
   const title = textById(html, "heading") ?? "(untitled)"
   const company = textById(html, "employer_name")
   const town = textById(html, "employer_town")
