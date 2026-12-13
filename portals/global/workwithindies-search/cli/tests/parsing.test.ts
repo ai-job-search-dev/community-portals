@@ -6,6 +6,7 @@ import {
   matchesQuery,
   normalizeSlug,
   parseFeed,
+  searchableText,
   splitHeadline,
   toDetail,
   stripInvisible,
@@ -121,6 +122,28 @@ describe("matchesQuery", () => {
   })
   test("an empty query matches everything", () => {
     expect(matchesQuery(text, undefined)).toBe(true)
+  })
+  test("a phrase is anchored to a word start, not a whole word", () => {
+    expect(matchesQuery("Unity Developer", '"unity dev"')).toBe(true)
+  })
+})
+
+describe("searchableText", () => {
+  const card = {
+    id: "x",
+    title: "Tools Programmer",
+    company: "Creature",
+    location: "Anywhere",
+    date: null,
+    summary: "",
+    tags: ["Programming", "Contract"],
+    url: "https://www.workwithindies.com/careers/x",
+  }
+  test("a phrase does not match across fields or tags", () => {
+    const text = searchableText(card)
+    expect(matchesQuery(text, '"programmer creature"')).toBe(false)
+    expect(matchesQuery(text, '"programming contract"')).toBe(false)
+    expect(matchesQuery(text, '"tools programmer"')).toBe(true)
   })
 })
 

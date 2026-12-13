@@ -17,37 +17,6 @@
 // characters a reader never sees, before any output format is produced.
 
 /**
- * Extract the inner HTML of a <div> identified by a CSS class name, correctly
- * handling nested <div> elements by tracking tag depth.
- */
-export function extractDivContent(html: string, className: string): string | null {
-  const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const openRe = new RegExp(`<div[^>]*class="[^"]*${escaped}[^"]*"[^>]*>`, 'i')
-  const open = openRe.exec(html)
-  if (!open) return null
-
-  let i = open.index + open[0].length
-  let depth = 1
-
-  while (depth > 0 && i < html.length) {
-    const nextOpen = html.indexOf('<div', i)
-    const nextClose = html.indexOf('</div>', i)
-
-    if (nextClose === -1) return null
-
-    if (nextOpen !== -1 && nextOpen < nextClose) {
-      depth++
-      i = nextOpen + 4
-    } else {
-      depth--
-      i = nextClose + 6
-    }
-  }
-
-  return html.slice(open.index + open[0].length, i - 6)
-}
-
-/**
  * Convert a Unicode code point to a string. Uses `fromCodePoint` (not
  * `fromCharCode`) so supplementary-plane code points (e.g. emoji, U+1F600)
  * decode correctly, and drops out-of-range values instead of throwing.
@@ -178,6 +147,14 @@ export function clean(html: string): string {
 
 export const BASE_URL = "https://www.workwithindies.com"
 export const FEED_URL = `${BASE_URL}/careers/rss.xml`
+
+/**
+ * True when a feed response is RSS. A 200 that is a challenge or maintenance
+ * page would otherwise parse as zero postings and look like an empty board.
+ */
+export function isRssFeed(body: string): boolean {
+  return /<rss[\s>]/i.test(body)
+}
 
 /** Category slugs as the board's navigation names them, mapped to the feed's tag text. */
 export const CATEGORIES: Record<string, string> = {
@@ -366,8 +343,13 @@ export function matchesQuery(text: string, query: string | undefined): boolean {
   )
 }
 
+/**
+ * The text --query matches against. Fields and tags are joined with " | " so a
+ * quoted phrase cannot run from one field into the next: hasTerm lets a phrase's
+ * spaces match only whitespace, never the "|".
+ */
 export function searchableText(c: JobCard): string {
-  return [c.title, c.company, c.location, c.summary, c.tags.join(" ")].filter(Boolean).join(" \n ")
+  return [c.title, c.company, c.location, c.summary, ...c.tags].filter(Boolean).join(" | ")
 }
 
 /** Age in whole days of a YYYY-MM-DD date relative to now (null when unknown). */
