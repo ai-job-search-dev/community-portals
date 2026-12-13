@@ -344,12 +344,14 @@ export function matchesQuery(text: string, query: string | undefined): boolean {
 }
 
 /**
- * The text --query matches against. Fields and tags are joined with " | " so a
+ * The text --query matches against. Fields and tags are joined with NUL so a
  * quoted phrase cannot run from one field into the next: hasTerm lets a phrase's
- * spaces match only whitespace, never the "|".
+ * spaces match only whitespace, NUL is not whitespace, and a query typed on the
+ * command line cannot contain one. NUL still counts as a word boundary, so each
+ * field's first word matches.
  */
 export function searchableText(c: JobCard): string {
-  return [c.title, c.company, c.location, c.summary, ...c.tags].filter(Boolean).join(" | ")
+  return [c.title, c.company, c.location, c.summary, ...c.tags].filter(Boolean).join("\u0000")
 }
 
 /** Age in whole days of a YYYY-MM-DD date relative to now (null when unknown). */

@@ -145,6 +145,11 @@ describe("searchableText", () => {
     expect(matchesQuery(text, '"programming contract"')).toBe(false)
     expect(matchesQuery(text, '"tools programmer"')).toBe(true)
   })
+  test("a phrase that types the separator still cannot cross fields", () => {
+    const text = searchableText(card)
+    expect(matchesQuery(text, '"programmer | creature"')).toBe(false)
+    expect(matchesQuery(text, "creature")).toBe(true)
+  })
 })
 
 test("toDetail exposes the summary and the engagement tag", () => {
