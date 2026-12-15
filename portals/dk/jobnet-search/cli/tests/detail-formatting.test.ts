@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { formatDetailPlain, prepareDetail, type DetailApiResponse } from "../src/commands/detail";
+import { stripHtml } from "../src/helpers";
 
 function detail(overrides: Partial<DetailApiResponse> = {}): DetailApiResponse {
   return {
@@ -125,5 +126,11 @@ describe("prepareDetail deadline sentinel", () => {
     const data = detail();
     data.application.deadlineDate = null;
     expect(prepareDetail(data).application.deadlineDate).toBeNull();
+  });
+});
+
+describe("stripHtml", () => {
+  test("decodes &amp; last so double-escaped text stays literal", () => {
+    expect(stripHtml("<p>&amp;lt;b&amp;gt;</p>")).toBe("&lt;b&gt;");
   });
 });
