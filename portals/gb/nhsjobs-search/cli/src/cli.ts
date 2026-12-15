@@ -8,7 +8,7 @@
 
 import { runSearch, type SearchOpts } from "./commands/search.js"
 import { runDetail, type DetailOpts } from "./commands/detail.js"
-import { BANDS, CONTRACTS, PATTERNS, SORTS, STAFF_GROUPS, publishedFrom, writeError } from "./helpers.js"
+import { BANDS, CONTRACTS, PAGE_SIZE, PATTERNS, SORTS, STAFF_GROUPS, publishedFrom, writeError } from "./helpers.js"
 
 type FlagValue = string | true
 
@@ -37,7 +37,7 @@ export function parseArgs(argv: string[]): Parsed {
         return out
       }
       const next = argv[i + 1]
-      if (next === undefined || (next.startsWith("-") && next.length > 1)) {
+      if (next === undefined || (next.startsWith("-") && next.length > 1 && !/^-\d/.test(next))) {
         out.flags[key] = true
       } else {
         out.flags[key] = next
@@ -74,7 +74,7 @@ SEARCH FLAGS
   --sort <order>            newest (default) | closing | salary-high | salary-low |
                             distance (needs --location).
   --page <n>                1-indexed page (20 results per page). Default 1.
-  --limit, -n <n>           Cap results emitted from the page (client-side).
+  --limit, -n <n>           Cap results emitted from the page (client-side, 1-20).
   --format <fmt>            json (default) | table | plain.
 
 EXAMPLES
@@ -122,9 +122,9 @@ export async function main(argv: string[]): Promise<number> {
   const cmd = parsed._[0]
   if (!cmd || parsed.flags.help) {
     process.stdout.write(HELP)
-    return cmd ? 0 : 1
+    return parsed.flags.help ? 0 : 1
   }
-  const known = KNOWN[cmd]
+  const known = Object.hasOwn(KNOWN, cmd) ? KNOWN[cmd] : undefined
   if (!known) return fail(`Unknown command "${cmd}"`, "BAD_CMD")
   if (parsed.error) return fail(parsed.error.error, parsed.error.code)
   for (const key of Object.keys(parsed.flags)) {
@@ -181,7 +181,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   for (const [name, key] of [["page", "page"], ["limit", "limit"]] as const) {
     if (f[name] === undefined) continue
-    const v = intFlag(name, f[name], 1, name === "limit" ? 100 : Number.MAX_SAFE_INTEGER)
+    const v = intFlag(name, f[name], 1, name === "limit" ? PAGE_SIZE : Number.MAX_SAFE_INTEGER)
     if (typeof v === "string") return fail(v, "BAD_ARG")
     opts[key] = v
   }

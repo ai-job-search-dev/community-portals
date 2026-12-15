@@ -50,7 +50,7 @@ function renderTable(cards: JobCard[]): string {
     "LOCATION".padEnd(22) + " " + "POSTED".padEnd(10) + " CLOSES"
   const rows = cards.map(
     (c) =>
-      `${cell(c.id, 22)} ${cell(c.title, 40)} ${cell(c.company, 32)} ${cell(c.location, 22)} ` +
+      `${c.id.padEnd(22)} ${cell(c.title, 40)} ${cell(c.company, 32)} ${cell(c.location, 22)} ` +
       `${cell(c.date, 10)} ${c.closingDate || "—"}`,
   )
   return [header, "-".repeat(header.length), ...rows].join("\n")

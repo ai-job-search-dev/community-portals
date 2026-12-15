@@ -77,7 +77,7 @@ Key flags:
 - `--pattern <pattern>` - `full-time`, `part-time`, `flexible-working`, `job-share`, `remote-working`, `compressed-hours`, `annualised-hours`, `term-time-hours`.
 - `--sort <order>` - `newest` (default), `closing`, `salary-high`, `salary-low`, `distance` (needs `--location`).
 - `--page <n>` - page number (1-indexed, 20 results per page).
-- `--limit <n>` / `-n <n>` - cap results emitted from the page (client-side, 1-100).
+- `--limit <n>` / `-n <n>` - cap results emitted from the page (client-side, 1-20: a page holds 20).
 - `--format json|table|plain` - default `json`.
 
 Each result carries `id` (the advert reference, pass it to `detail`), `title`, `company`
@@ -92,12 +92,13 @@ bun run .agents/skills/nhsjobs-search/cli/src/cli.ts detail <reference|url> [--f
 ```
 
 `reference` is the `id` from `search` (e.g. `C9201-26-00134`). An NHS Jobs advert URL on
-`www.jobs.nhs.uk` or `beta.jobs.nhs.uk` works too; links to any other host are refused.
+`www.jobs.nhs.uk`, `beta.jobs.nhs.uk` or `jobs.nhs.uk` works too; links to any other host are refused.
 Returns band, pay scheme, salary, contract, working pattern, posting and closing dates, the
 employer's own reference, the job summary, main duties, about-us text, responsibilities and
 person specification (as `description` and as separate fields), the apply link, and
-`applyState`: `open` (an apply link is present), `closed` (the page says the advert is
-closed) or `unknown`.
+`applyState`: `open` (an http(s) apply link is present), `closed` (the page says the advert is
+closed) or `unknown`, and `isActive` (false only when the advert is closed). A page with no
+advert heading fails with `PARSE_FAILED`.
 
 ## Usage examples
 

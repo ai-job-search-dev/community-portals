@@ -55,21 +55,22 @@ export async function runWithFixtures(
       return new Response("", { status: 404 });
     },
   });
-  const dir = mkdtempSync(join(tmpdir(), "nhsjobs-fixtures-"));
-  const preload = join(dir, "fetch.ts");
-  writeFileSync(preload, `
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = (input, init) => {
-      const url = new URL(input instanceof Request ? input.url : String(input));
-      if (url.origin !== "https://www.jobs.nhs.uk") throw new Error("Unexpected request to " + url.origin);
-      return originalFetch(${JSON.stringify(server.url.origin)} + url.pathname + url.search, init);
-    };
-  `);
+  let dir: string | undefined;
   try {
+    dir = mkdtempSync(join(tmpdir(), "nhsjobs-fixtures-"));
+    const preload = join(dir, "fetch.ts");
+    writeFileSync(preload, `
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        if (url.origin !== "https://www.jobs.nhs.uk") throw new Error("Unexpected request to " + url.origin);
+        return originalFetch(${JSON.stringify(server.url.origin)} + url.pathname + url.search, init);
+      };
+    `);
     return { result: await runCLI(args, preload), requests };
   } finally {
     server.stop(true);
-    rmSync(dir, { recursive: true, force: true });
+    if (dir) rmSync(dir, { recursive: true, force: true });
   }
 }
 
