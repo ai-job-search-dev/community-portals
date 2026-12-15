@@ -43,7 +43,13 @@ function decodeHtmlEntities(text: string): string {
  * Strip HTML tags from text
  */
 function stripTags(html: string): string {
-  return html.replace(/<[^>]+>/g, "").trim()
+  let text = html
+  let previous: string
+  do {
+    previous = text
+    text = text.replace(/<[^>]+>/g, "")
+  } while (text !== previous)
+  return text.trim()
 }
 
 /**

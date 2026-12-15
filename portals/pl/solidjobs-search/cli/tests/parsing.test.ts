@@ -192,6 +192,10 @@ describe("htmlToText", () => {
   test("decodes entities once (no double-decoding)", () => {
     expect(htmlToText("<p>&amp;lt;tag&amp;gt;</p>")).toBe("&lt;tag&gt;")
   })
+
+  test("strips a tag that a first pass would rebuild from nested markup", () => {
+    expect(htmlToText("<<b>script>alert(1)<</b>/script>")).toBe("alert(1)")
+  })
 })
 
 describe("detail expiry", () => {

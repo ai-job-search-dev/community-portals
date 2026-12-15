@@ -56,6 +56,10 @@ describe("text extraction", () => {
     expect(out).toContain("- one")
   })
 
+  test("stripHtml drops a comment that a first pass would rebuild from nested comments", () => {
+    expect(stripHtml("<!<!-- x -->-- a > b -->text")).toBe("text")
+  })
+
   test("decodeEntities collapses non-breaking spaces", () => {
     expect(decodeEntities("1&nbsp;100")).toBe("1 100")
   })
