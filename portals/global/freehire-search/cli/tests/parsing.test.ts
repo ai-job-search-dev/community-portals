@@ -103,6 +103,7 @@ describe("toResult — reshape into the portal-skill contract", () => {
       "Intern - Fullstack & AI Innovation",
     );
     expect(toResult(job({ title: "R&#38;D Engineer" })).title).toBe("R&D Engineer");
+    expect(toResult(job({ title: "&amp;lt;b&amp;gt; &#38;amp; &#x26;nbsp; &constructor;" })).title).toBe("&lt;b&gt; &amp; &nbsp; &constructor;");
     expect(toResult(job({ title: "SDE Intern - Frontend   " })).title).toBe("SDE Intern - Frontend");
   });
 
