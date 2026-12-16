@@ -14,6 +14,11 @@ function card(id: string, title: string, company = "Acme A/S"): string {
 }
 
 describe("decodeHtmlEntities (via parseJobCards)", () => {
+  test("decodes each entity once, so escaped entities stay literal", () => {
+    const [c] = parseJobCards(card("h0", "&amp;lt;b&amp;gt; &#38;amp; &#x26;nbsp; &constructor;"));
+    expect(c.title).toBe("&lt;b&gt; &amp; &nbsp; &constructor;");
+  });
+
   test("decodes hexadecimal numeric entities (&#xF8; -> ø)", () => {
     const [c] = parseJobCards(card("h1", "Sm&#xF8;rrebro Chef"));
     expect(c.title).toBe("Smørrebro Chef");

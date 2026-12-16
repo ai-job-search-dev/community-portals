@@ -56,6 +56,11 @@ describe("parseJobCards contract fields", () => {
 });
 
 describe("decodeHtmlEntities (via parseJobCards)", () => {
+  test("decodes each entity once, so escaped entities stay literal", () => {
+    const [card] = parseJobCards(searchCard("122", "&amp;lt;b&amp;gt; &#38;amp; &#x26;nbsp; &constructor;"));
+    expect(card.title).toBe("&lt;b&gt; &amp; &nbsp; &constructor;");
+  });
+
   test("decodes hexadecimal numeric entities (&#xE9;)", () => {
     const [card] = parseJobCards(searchCard("123", "Caf&#xE9; Manager"));
     expect(card.title).toBe("Café Manager");
