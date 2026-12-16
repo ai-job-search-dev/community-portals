@@ -14,6 +14,11 @@ function card(id: string, title: string, company = "Acme A/S"): string {
 }
 
 describe("decodeHtmlEntities (via parseJobCards)", () => {
+  test("decodes each entity once, so escaped entities stay literal", () => {
+    const [c] = parseJobCards(card("h0", "&amp;lt;b&amp;gt; &#38;amp; &#x26;nbsp; &constructor;"));
+    expect(c.title).toBe("&lt;b&gt; &amp; &nbsp; &constructor;");
+  });
+
   test("decodes hexadecimal numeric entities (&#xF8; -> ø)", () => {
     const [c] = parseJobCards(card("h1", "Sm&#xF8;rrebro Chef"));
     expect(c.title).toBe("Smørrebro Chef");
@@ -59,6 +64,11 @@ describe("extractDivContent", () => {
     expect(extractDivContent(html, "job-text")).toBe(
       '\n      <div class="highlight">First section</div>\n      <div class="details">Second section with important info</div>\n    ',
     );
+  });
+
+  test("matches tags case-insensitively", () => {
+    const html = '<SECTION class="body">Outer <section>inner</section> tail</SECTION>';
+    expect(extractDivContent(html, "body", "section")).toBe("Outer <section>inner</section> tail");
   });
 
   test("returns null when class not found", () => {

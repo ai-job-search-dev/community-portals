@@ -194,21 +194,15 @@ function numericEntity(cp: number): string {
   return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ""
 }
 
+const NAMED_ENTITIES: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", amp: "&" }
+
 /**
  * Decode HTML entities in text
  */
 function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    // Numeric character references: decimal (&#233;) and hexadecimal (&#xE9;).
-    .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
-    .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
-    .replace(/&nbsp;/g, " ")
+  return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g, (m, dec, hex, name) =>
+    dec ? numericEntity(parseInt(dec, 10)) : hex ? numericEntity(parseInt(hex, 16)) : Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : m,
+  )
 }
 
 /**
@@ -397,31 +391,21 @@ export function parseJobCards(html: string): JobCard[] {
   return results
 }
 
-export function extractDivContent(html: string, className: string): string | null {
+export function extractDivContent(html: string, className: string, tag = "div"): string | null {
   const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const openRe = new RegExp(`<div[^>]*class="[^"]*${escaped}[^"]*"[^>]*>`, 'i')
+  const openRe = new RegExp(`<${tag}[^>]*class="[^"]*${escaped}[^"]*"[^>]*>`, 'i')
   const open = openRe.exec(html)
   if (!open) return null
 
-  let i = open.index + open[0].length
+  const start = open.index + open[0].length
+  const tagRe = new RegExp(`<(/?)${tag}\\b`, 'gi')
+  tagRe.lastIndex = start
   let depth = 1
-
-  while (depth > 0 && i < html.length) {
-    const nextOpen = html.indexOf('<div', i)
-    const nextClose = html.indexOf('</div>', i)
-
-    if (nextClose === -1) return null
-
-    if (nextOpen !== -1 && nextOpen < nextClose) {
-      depth++
-      i = nextOpen + 4
-    } else {
-      depth--
-      i = nextClose + 6
-    }
+  for (let m = tagRe.exec(html); m; m = tagRe.exec(html)) {
+    depth += m[1] ? -1 : 1
+    if (depth === 0) return html.slice(start, m.index)
   }
-
-  return html.slice(open.index + open[0].length, i - 6)
+  return null
 }
 
 export function parseHitCount(html: string): number {

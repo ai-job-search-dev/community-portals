@@ -262,7 +262,7 @@ function str(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null
 }
 
-const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,250}[a-z0-9])?$/
+const SLUG = /^[a-z0-9](?:[a-z0-9.-]{0,250}[a-z0-9])?$/
 
 /** The employer: the first segment of the profit centre ("Hämeenkyrön kunta, elinympäristöpalvelut"). */
 function employer(profitCenter: string | null, organisation: string | null): string | null {
@@ -311,7 +311,7 @@ export function normalizeJobRef(input: string): string | null {
   }
   if (!["https:", "http:"].includes(url.protocol) || !["kuntarekry.fi", "www.kuntarekry.fi"].includes(url.hostname.toLowerCase())) return null
   if (url.username || url.password || url.port) return null
-  const slug = url.pathname.match(/^\/(?:fi|sv|en)\/[a-z-]+\/([a-z0-9-]+)\/?$/i)?.[1]?.toLowerCase()
+  const slug = url.pathname.match(/^\/(?:fi|sv|en)\/[a-z-]+\/([a-z0-9.-]+)\/?$/i)?.[1]?.toLowerCase()
   return slug && SLUG.test(slug) ? slug : null
 }
 
