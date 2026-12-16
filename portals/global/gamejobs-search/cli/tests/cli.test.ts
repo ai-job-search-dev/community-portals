@@ -4,7 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs"
 import { parseJSON, runCLI, runWithFixture } from "./helpers.ts"
 
 interface SearchOut {
-  meta: { count: number; page: number; total: number | null; hasNext: boolean }
+  meta: { count: number; total: number | null }
   results: Array<Record<string, unknown>>
 }
 
@@ -15,7 +15,7 @@ describe("search through the real CLI with a saved response", () => {
   test("returns the contract shape with every field present", async () => {
     const { result, requests } = await runWithFixture(["search", "-q", "unity"], "search-unity.html", isSearch)
     const out = parseJSON<SearchOut>(result)
-    expect(out.meta).toMatchObject({ count: 3, page: 1, total: 1083, hasNext: true })
+    expect(out.meta).toEqual({ count: 3, total: 1083 })
     for (const r of out.results) {
       for (const key of ["id", "title", "company", "location", "date", "url"]) expect(r).toHaveProperty(key)
     }
@@ -28,9 +28,9 @@ describe("search through the real CLI with a saved response", () => {
     expect(requests[0].searchParams.get("q")).toBe("unity")
   })
 
-  test("maps --location, --jobage and --page onto the board's parameters", async () => {
+  test("maps --location and --jobage onto the board's parameters", async () => {
     const { result, requests } = await runWithFixture(
-      ["search", "-q", "unity", "-l", "Remote", "--jobage", "14", "--page", "2", "--limit", "1"],
+      ["search", "-q", "unity", "-l", "Remote", "--jobage", "14", "--limit", "1"],
       "search-unity.html",
       isSearch,
     )
@@ -38,7 +38,7 @@ describe("search through the real CLI with a saved response", () => {
     const params = requests[0].searchParams
     expect(params.get("w")).toBe("Remote")
     expect(params.get("a")).toBe("31d")
-    expect(params.get("p")).toBe("2")
+    expect(params.has("p")).toBe(false)
   })
 
   test("--jobage drops cards older than the window and undated ones", async () => {
@@ -120,7 +120,7 @@ describe("argument validation (no network)", () => {
     ["empty query", ["search", "-q", ""], "BAD_ARG"],
     ["bare query flag", ["search", "-q"], "BAD_ARG"],
     ["fractional jobage", ["search", "--jobage", "0.5"], "BAD_ARG"],
-    ["zero page", ["search", "--page", "0"], "BAD_ARG"],
+    ["page flag (page 2+ needs a login)", ["search", "-q", "unity", "--page", "2"], "UNKNOWN_FLAG"],
     ["bad format", ["search", "--format", "csv"], "BAD_ARG"],
     ["detail without id", ["detail"], "NO_ID"],
     ["detail on another host", ["detail", "https://jobs.smartrecruiters.com/x/123"], "BAD_ID"],

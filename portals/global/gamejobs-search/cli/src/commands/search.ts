@@ -13,7 +13,6 @@ export interface SearchOpts {
   query?: string
   location?: string
   jobage?: number
-  page: number
   limit?: number
   format: "json" | "table" | "plain"
 }
@@ -24,7 +23,6 @@ export function buildUrl(opts: SearchOpts): string {
   if (opts.location) params.set("w", opts.location)
   const a = ageParam(opts.jobage)
   if (a) params.set("a", a)
-  if (opts.page > 1) params.set("p", String(opts.page))
   const qs = params.toString()
   return qs ? `${SEARCH_URL}?${qs}` : SEARCH_URL
 }
@@ -71,7 +69,7 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
     } else {
       process.stdout.write(
         JSON.stringify(
-          { meta: { count: cards.length, page: opts.page, total: page.total, hasNext: page.hasNext }, results: cards },
+          { meta: { count: cards.length, total: page.total }, results: cards },
           null,
           2,
         ) + "\n",

@@ -12,7 +12,8 @@ Public, unauthenticated, server-rendered pages used by this skill. Recorded 2026
 - No terms page was found (checked 2026-12-05): `/terms` is a 404, and the site footer
   links only About, FAQ, Privacy and Security, none of which restricts automated access.
   Whether the site restricts automated access elsewhere is unverified.
-- The skill stays off the `/jobs/<id>/save` endpoints and every logged-in page.
+- The skill stays off the `/jobs/<id>/save` endpoints and every logged-in page,
+  which includes search results past the first 100 (see Search).
 
 ## Search
 
@@ -25,14 +26,18 @@ GET https://gamejobs.co/search
 | `q` | Keywords. `"..."` exact phrase (order counts), `OR` union, `-term` exclude; single quotes are literal characters, not a phrase | `unity developer` |
 | `w` | Where: city, state, country, or `Remote` | `Remote`, `Canada`, `London, United Kingdom` |
 | `a` | Posted within: `1d`, `7d`, `31d` only (any other value is ignored and returns all dates) | `7d` |
-| `p` | Page, 1-indexed, 100 results per page | `2` |
+| `p` | Page, 1-indexed, 100 results per page. Not used: needs a login from page 2 on | `2` |
 | `c` | Company (exact) | `Unity` |
 | `e` | Experience level | `Senior`, `Lead`, `Junior` |
 | `k` | Employment kind | `Contract`, `Full Time` |
 | `t` | Category | `Art`, `Engineering` |
 | `format` | `atom` returns the same results as an Atom feed (title, link, exact `updated`; no company or location fields) | `atom` |
 
-The CLI uses `q`, `w`, `a` and `p`. Results are relevance-ordered, not date-ordered.
+The CLI uses `q`, `w` and `a`. Results are relevance-ordered, not date-ordered.
+
+Without a login the board shows only the first 100 results: `/search?q=unity&p=2` redirects
+(302) to `/login?next=...`, while `p=49` returns page 1 again (checked 2026-12-16).
+The skill does not log in, so it has no `--page`; narrowing the query is the way to see more.
 
 A 404 or an empty body on the search page means the board changed, so `search` fails with
 `SEARCH_FAILED` instead of returning an empty list.
@@ -40,12 +45,14 @@ A 404 or an empty body on the search page means the board changed, so `search` f
 ### Response anchors (HTML)
 
 - Total: `<div class="summary">1,083 results</div>`
-- Next page: `<a class="btn-hollow flex1" href="/search?p=2&amp;q=...">Next</a>`
+- Next page (not read by the CLI, needs a login): `<a class="btn-hollow flex1" href="/search?p=2&amp;q=...">Next</a>`
 - One card per posting, split on `<div class="job">`:
   - title + slug: `<a class="title" href="/<slug>">Title with <em>highlight</em></a>`
   - company: `<a href="/search?c=..." class="c">Company</a>` (may be absent)
   - location(s): one or more `<a href="/search?w=..." class="w">Place</a>`
-  - age: bare text between ` · ` separators, before the save form: `· 7 days ago · <form`
+  - age: bare text after the last ` · `, before the save form's wrapper:
+    `· 7 days ago<div data-nosnippet style="display:inline">&nbsp;· <form` (since 2026-12-16 at
+    the latest; before that `· 7 days ago · <form`, which the CLI still reads)
   - numeric id: `<form ... action="/jobs/1431041/save" data-job-id="1431041">`
 - A dismissible banner `<div data-nosnippet class="banner-ad flash">` sits above the
   cards and must not parse as a job.

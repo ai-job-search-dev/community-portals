@@ -18,9 +18,8 @@ const NOW = new Date("2026-11-16T12:00:00Z")
 describe("parseSearch on the captured unity results page", () => {
   const page = parseSearch(fixture("search-unity.html"), NOW)
 
-  test("reads the board's total and the next-page link", () => {
+  test("reads the board's total", () => {
     expect(page.total).toBe(1083)
-    expect(page.hasNext).toBe(true)
   })
 
   test("parses every card and never the banner", () => {
@@ -48,9 +47,19 @@ describe("parseSearch on the captured unity results page", () => {
     expect(page.results[0].location).toBe("Remote")
   })
 
+  test("reads the age when the save form sits in its own div (live markup, 2026-12-16)", () => {
+    const html =
+      '<div class="job"><a class="title" href="/Unity-Game-Developer-at-Tripledot-Studios-7285"><em>Unity</em> Game Developer</a>' +
+      '<div><a href="/search?c=Tripledot&#43;Studios" class="c">Tripledot Studios</a> · <a href="/search?w=Remote" class="w">Remote</a>' +
+      ' · 1 day ago<div data-nosnippet style="display:inline">&nbsp;· <form class="form-inline save-job" method="post"' +
+      ' action="/jobs/1581810/save" data-job-id="1581810"><button class="btn-inline save-btn" type="submit">☆ Save</button></form></div></div></div>'
+    const [card] = parseSearch(html, new Date("2026-12-16T12:00:00Z")).results
+    expect(card).toMatchObject({ jobId: "1581810", location: "Remote", dateText: "1 day ago", date: "2026-12-15" })
+  })
+
   test("a page with no cards parses to an empty list", () => {
     const empty = parseSearch('<div class="summary">0 results</div><main class="results"></main>', NOW)
-    expect(empty).toEqual({ total: 0, hasNext: false, results: [] })
+    expect(empty).toEqual({ total: 0, results: [] })
   })
 
   test("one malformed card does not break the others", () => {

@@ -258,8 +258,8 @@ export interface JobDetail extends JobCard {
 }
 
 export interface SearchPage {
+  /** The board's count for the query; only the first 100 are readable without a login. */
   total: number | null
-  hasNext: boolean
   results: JobCard[]
 }
 
@@ -332,7 +332,6 @@ export function postingUrl(slug: string): string {
 export function parseSearch(html: string, now: Date = new Date()): SearchPage {
   const totalMatch = html.match(/<div class="summary">\s*([\d,]+)\s+results?\s*<\/div>/i)
   const total = totalMatch ? parseInt(totalMatch[1].replace(/,/g, ""), 10) : null
-  const hasNext = /<a[^>]+href="\/search\?[^"]*\bp=\d+[^"]*"[^>]*>\s*Next\s*<\/a>/i.test(html)
 
   const results: JobCard[] = []
   const chunks = html.split(/<div class="job">/).slice(1)
@@ -353,8 +352,9 @@ export function parseSearch(html: string, now: Date = new Date()): SearchPage {
       .filter(Boolean)
     const location = locations.length ? locations.join(" · ") : null
 
-    // The age is the bare text segment before the save form: "... · 7 days ago · <form".
-    const ageMatch = chunk.match(/·\s*([^·<>]*?\bago|today|yesterday|just now)\s*·\s*<form/i)
+    // The age is the bare text segment before the save form: "... · 7 days ago<div ...>&nbsp;· <form",
+    // or "... · 7 days ago · <form" in the board's older markup.
+    const ageMatch = chunk.match(/·\s*([^·<>]*?\bago|today|yesterday|just now)\s*(?:·\s*<form|<div\b)/i)
     const dateText = ageMatch ? clean(ageMatch[1]) : null
 
     const jobIdMatch = chunk.match(/data-job-id="(\d+)"/)
@@ -369,7 +369,7 @@ export function parseSearch(html: string, now: Date = new Date()): SearchPage {
       url: postingUrl(id),
     })
   }
-  return { total, hasNext, results }
+  return { total, results }
 }
 
 /** "search" is the board's search page, not a posting; any other slug (even "search-engineer-...") is fine. */

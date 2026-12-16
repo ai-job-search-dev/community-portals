@@ -19,7 +19,7 @@ const ALIAS: Record<string, string> = { q: "query", l: "location", n: "limit" }
  * Query syntax line in SKILL.md says what this board makes of it. Everywhere
  * else a token starting with "-" is a flag, so a typo like `-q --categorie` or
  * `-l -worldwide` is still rejected as an unknown flag. A negative number
- * (`--page -1`) is always a value, so the number check can report it.
+ * (`--limit -1`) is always a value, so the number check can report it.
  */
 function isQueryValue(key: string, token: string): boolean {
   if (key !== "query" || !/^-[^-]/.test(token)) return false
@@ -78,8 +78,8 @@ SEARCH FLAGS
   --jobage <days>         Posted within N days. The board filters at 1, 7 or 31 days; other
                           values use the next window up and are narrowed client-side;
                           cards without a readable age are dropped.
-  --page <n>              1-indexed page (100 results/page). Default 1.
-  --limit, -n <n>         Cap results emitted (client-side).
+  --limit, -n <n>         Cap results emitted (client-side). The board shows only the first
+                          100 results without a login; narrow the search to see others.
   --format <fmt>          json (default) | table | plain.
 
 EXAMPLES
@@ -94,7 +94,7 @@ EXAMPLES
 const BOOLEAN_FLAGS = new Set(["help", "h"])
 
 const KNOWN_FLAGS: Record<string, Set<string>> = {
-  search: new Set(["query", "location", "jobage", "page", "limit", "format", "help", "h"]),
+  search: new Set(["query", "location", "jobage", "limit", "format", "help", "h"]),
   detail: new Set(["format", "help", "h"]),
 }
 
@@ -160,7 +160,7 @@ async function main(): Promise<number> {
       return badArg(`--format must be one of json|table|plain, got "${fmt}"`)
     }
     const nums: Record<string, number | undefined> = {}
-    for (const name of ["jobage", "page", "limit"]) {
+    for (const name of ["jobage", "limit"]) {
       if (flags[name] === undefined) continue
       const v = wholeNumber(name, flags[name])
       if (v === null) return 1
@@ -170,7 +170,6 @@ async function main(): Promise<number> {
       query: typeof flags.query === "string" ? flags.query.trim() : undefined,
       location: typeof flags.location === "string" ? flags.location.trim() : undefined,
       jobage: nums.jobage,
-      page: nums.page ?? 1,
       limit: nums.limit,
       format: fmt as SearchOpts["format"],
     }
