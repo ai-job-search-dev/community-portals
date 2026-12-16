@@ -70,8 +70,8 @@ LinkedIn `jobs/view/...` URL or a `urn:li:jobPosting:...` URN. Returns the full 
 seniority, employment type, job function, and industries, plus:
 
 - `applyState` - `open` (top card renders an Apply control), `closed` (LinkedIn's closed
-  banner), `likely-closed` (a job top card with neither; LinkedIn stopped showing the closed
-  banner to guests, so a missing Apply control is the remaining signal), or `unknown` (no job
+  banner), `likely-closed` (a job top card with neither; LinkedIn does not always show the
+  closed banner to guests, so a missing Apply control is the fallback signal), or `unknown` (no job
   top card recognised, e.g. a consent wall or changed title markup). `isActive` is `false` for `closed` and `likely-closed`.
 - `postedAgo` / `postedDaysAgo` - LinkedIn's own age text ("4 weeks ago", "Reposted 2 days
   ago") and its lower-bound day count (week = 7, month = 30). This is the posting's age on
