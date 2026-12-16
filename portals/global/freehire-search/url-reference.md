@@ -116,7 +116,7 @@ bounded server-side (`offset + limit ≤ 10000`).
 The internal numeric id is deliberately never exposed; `public_slug` is the stable
 identifier.
 
-The public API omits `url` (empty string) for most postings, because the employer link
+The public API returns an empty `url` for most postings, because the employer link
 is a paid-plan field; a few sources, such as Adzuna, keep it. The API then
 carries only `apply_url`, a tracking redirect under `/api/v1/go/`, which freehire's
 `robots.txt` disallows, so the CLI never requests or emits it. `postingUrl`
