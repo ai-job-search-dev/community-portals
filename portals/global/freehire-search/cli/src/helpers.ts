@@ -215,8 +215,8 @@ export function contractDate(value: string | null | undefined): string | null {
 }
 
 /**
- * The posting URL for a result. freehire now serves an empty `url` for most
- * postings (438 of 443 search hits on 2026-12-01) and puts a tracking redirect
+ * The posting URL for a result. freehire's public API omits `url` for most
+ * postings (the employer link is a paid-plan field) and puts a tracking redirect
  * in `apply_url` instead, under /api/v1/go/, which its robots.txt disallows.
  * A result with no URL cannot be stored or deduplicated by /scrape, so fall
  * back to freehire's own page for the posting, which `detail` already accepts.
