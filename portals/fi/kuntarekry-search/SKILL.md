@@ -119,10 +119,8 @@ lists), `region`, `date` (posted, ISO), `deadline` (ISO), `employmentType`,
 
 ## Notes
 
-- **Totals.** `meta.total` is the board's own count before `--jobage`. Keyword
-  searches report at most 500 (a broad word like `opettaja` shows exactly 500);
-  the unfiltered list reports the true size. Narrow with a filter rather than
-  paging through hundreds of results.
+- **Totals.** `meta.total` is the board's own count before `--jobage`. Narrow
+  with a filter rather than paging through hundreds of results.
 - **Paging.** The board pages with a `/sivuN/` path segment and serves at most
   48 jobs per page, so `--limit` is capped at 48. It answers pages 1-999 only;
   `/sivu1000/` and up redirect to its HTML site. Under the default newest-first

@@ -32,8 +32,8 @@ it, a bare array. Newest first by default. The response's content type is
 | `sort=publication_end` | closest deadline first (other values tried: `newest`, `date`, `deadline`, `relevance`: all ignored) |
 | `view=count` | `{count}` only (the frontend's counter) |
 
-Keyword totals stop at 500; the unfiltered total is the real size (1,644 on
-25.11.2026).
+`total` is the board's own count for the query and is not capped: on
+7.12.2026 the keyword `ja` returned 1,513 and the unfiltered list 1,535.
 
 Row fields used: `id` (number), `name` (URL slug, the CLI's id), `url`
 (`/fi/tyopaikat/<name>/`), `title`, `profit_center`, `organisation_title`,

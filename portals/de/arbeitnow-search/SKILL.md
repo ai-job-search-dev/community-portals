@@ -18,21 +18,25 @@ allowed-tools: Bash(bun run .agents/skills/arbeitnow-search/cli/src/cli.ts *)
 
 # Arbeitnow Search Skill
 
-Search live German job listings via Arbeitnow's free public job-board API. No authentication
+Search live job listings via Arbeitnow's free public job-board API. No authentication
 needed, **zero runtime dependencies** — it runs with just `bun`. It is an aggregator that leans toward
-English-speaking-friendly and remote-friendly German-market roles.
+English-speaking-friendly and remote-friendly roles. Germany is its home market, but the feed is
+multi-country: many results are in the UK, France, Switzerland or the Netherlands. `--location`
+narrows by city or region; it is a substring filter, not a country filter, and most German rows
+name only the city.
 
 ## Personal use, low volume
 
 Arbeitnow's public API response embeds its own terms: *"This is a free public API for jobs,
 please do not abuse... By using the API, you agree to the terms of service present on
-Arbeitnow.com."* Nothing this skill touches is disallowed by robots.txt, but **keep volume low,
+Arbeitnow.com."* The same response adds: *"For commercial use, please get in touch and propose
+a monthly fee in €."* Nothing this skill touches is disallowed by robots.txt, but **keep volume low,
 don't use it for bulk data collection, and run it on your own responsibility.** The CLI only contacts Arbeitnow's own domains (arbeitnow.com plus the .co.uk, .fr, .ch and .nl domains its API returns), refuses any other host including via redirects, never requests apply pages, and identifies itself with its own user-agent rather than posing as a browser.
 
 ## When to use this skill
 
 - Search for job openings in Germany by job title/keyword, company, or tag
-- Filter to roles posted within the last N days
+- Filter to roles updated within the last N days
 - Get the full description, employment type, and posting/expiry dates of a specific posting
 - Look specifically for English-speaking-friendly German-market roles (Arbeitnow's listings
   skew toward tech/startup companies that post in English)
@@ -48,7 +52,8 @@ bun run .agents/skills/arbeitnow-search/cli/src/cli.ts search [flags]
 Key flags:
 - `--query <text>` / `-q <text>` — keywords, matched against title, company name, and tags.
 - `--location <text>` / `-l <text>` — substring match against location, e.g. `"Berlin"`.
-- `--jobage <days>` — only postings within the last N days.
+- `--jobage <days>` — only postings updated within the last N days. It filters on the API's
+  `created_at`, which Arbeitnow refreshes, so an older posting can still pass.
 - `--page <n>` — 1-indexed server page, 1 to 1000 (the API sets the page size; the CLI's JSON reports it as `meta.perPage`, the raw API as `meta.per_page`; reverse-chronological). Default 1.
 - `--limit <n>` / `-n <n>` — cap results emitted (client-side, after filtering).
 - `--format json|table|plain` — default `json`.
@@ -79,7 +84,7 @@ bun run .agents/skills/arbeitnow-search/cli/src/cli.ts search -q "Product Owner"
 # Product Manager roles in Berlin
 bun run .agents/skills/arbeitnow-search/cli/src/cli.ts search -q "Product Manager" -l Berlin --format table
 
-# Roles posted in the last 14 days
+# Roles updated in the last 14 days
 bun run .agents/skills/arbeitnow-search/cli/src/cli.ts search -q "Product" --jobage 14 --format table
 
 # Older postings (page 2, further back in time)

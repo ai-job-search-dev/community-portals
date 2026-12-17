@@ -56,6 +56,11 @@ describe("parseJobCards contract fields", () => {
 });
 
 describe("decodeHtmlEntities (via parseJobCards)", () => {
+  test("decodes each entity once, so escaped entities stay literal", () => {
+    const [card] = parseJobCards(searchCard("122", "&amp;lt;b&amp;gt; &#38;amp; &#x26;nbsp; &constructor;"));
+    expect(card.title).toBe("&lt;b&gt; &amp; &nbsp; &constructor;");
+  });
+
   test("decodes hexadecimal numeric entities (&#xE9;)", () => {
     const [card] = parseJobCards(searchCard("123", "Caf&#xE9; Manager"));
     expect(card.title).toBe("Café Manager");
@@ -90,7 +95,7 @@ describe("decodeHtmlEntities (via parseJobCards)", () => {
 describe("parseJobDetail active-status detection", () => {
   // Captured from a real closed guest posting (2026-08-09): the banner LinkedIn
   // actually renders inside the top card. Its class and its visible text are the
-  // only closed markers that occur in the wild.
+  // only banner markers in that captured page.
   const closedBanner = `
     <figure class="closed-job closed-job__flavor topcard__flavor-row">
       <span class="closed-job__icon closed-job__icon--error-pebble lazy-load"></span>
@@ -126,8 +131,8 @@ describe("parseJobDetail active-status detection", () => {
   });
 
   test("a top card with neither banner nor Apply control is likely-closed", () => {
-    // LinkedIn stopped rendering the closed banner to guests; the only
-    // remaining signal on a closed posting is the missing Apply control.
+    // LinkedIn does not always render the closed banner to guests; then the
+    // only remaining signal on a closed posting is the missing Apply control.
     const job = parseJobDetail(page("", "We are hiring!"), "2c");
     expect(job.applyState).toBe("likely-closed");
     expect(job.isActive).toBe(false);

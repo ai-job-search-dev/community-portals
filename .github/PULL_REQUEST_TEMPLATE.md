@@ -20,7 +20,7 @@
 
 ## Ownership
 
-- [ ] The folder has a line in `.github/CODEOWNERS` with my handle, and its `<board>-search` name is unique across the repo.
+- [ ] The folder has a line in `.github/CODEOWNERS` with my handle, in path order (not appended at the end), and its `<board>-search` name is unique across the repo.
 
 ## Deviations from the contract
 
