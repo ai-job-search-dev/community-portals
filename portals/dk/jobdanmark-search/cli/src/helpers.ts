@@ -193,7 +193,13 @@ export function visibleHtml(html: string): string {
 }
 
 export function stripHtml(html: string): string {
-  return visibleHtml(html).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()
+  let text = visibleHtml(html)
+  let previous: string
+  do {
+    previous = text
+    text = text.replace(/<[^>]*>/g, "")
+  } while (text !== previous)
+  return text.replace(/\s+/g, " ").trim()
 }
 
 const JOBDANMARK_HOST = /(^|\.)jobdanmark\.dk$/i

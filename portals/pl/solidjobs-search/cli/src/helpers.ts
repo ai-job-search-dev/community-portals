@@ -179,12 +179,16 @@ export function decodeHtmlEntities(text: string): string {
 export function htmlToText(html: string): string {
   // Markup a browser never renders (script/style/template, comments, hidden
   // elements) must not reach the output as text.
-  const withBreaks = visibleHtml(html)
+  let text = visibleHtml(html)
     .replace(/<\s*br\s*\/?>/gi, "\n")
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<\/(p|li|ul|ol|div|h\d)>/gi, "\n")
-  const text = decodeHtmlEntities(withBreaks.replace(/<\/?[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g, ""))
-  return text
+  let previous: string
+  do {
+    previous = text
+    text = text.replace(/<\/?[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g, "")
+  } while (text !== previous)
+  return decodeHtmlEntities(text)
     .split("\n")
     .map((l) => l.replace(/[ \t]+/g, " ").trim())
     .join("\n")

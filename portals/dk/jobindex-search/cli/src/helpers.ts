@@ -295,7 +295,13 @@ export function visibleHtml(html: string): string {
  * Strip HTML tags from text
  */
 function stripTags(html: string): string {
-  return visibleHtml(html).replace(/<[^>]+>/g, "").trim()
+  let text = visibleHtml(html)
+  let previous: string
+  do {
+    previous = text
+    text = text.replace(/<[^>]+>/g, "")
+  } while (text !== previous)
+  return text.trim()
 }
 
 /**
