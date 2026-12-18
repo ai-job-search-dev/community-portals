@@ -111,6 +111,11 @@ describe("parseAdvert", () => {
     expect(j.isActive).toBe(false);
   });
 
+  test("decodes each entity once, so escaped entities stay literal", () => {
+    const j = parseAdvert('<html><h1 id="heading">&amp;lt;b&amp;gt; &#38;amp; &#x26;nbsp; &constructor;</h1></html>', "X-1");
+    expect(j.title).toBe("&lt;b&gt; &amp; &nbsp; &constructor;");
+  });
+
   test("missing sections are null", () => {
     const j = parseAdvert("<html><h1 id=\"heading\">Porter</h1></html>", "X-1");
     expect(j.title).toBe("Porter");
