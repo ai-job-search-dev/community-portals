@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import fixture from './fixtures/search.json'
 import full from './fixtures/detail.json'
-import { cleanHtml } from '../src/helpers.js'
+import { cleanHtml, visibleHtml } from '../src/helpers.js'
 import { search, type SearchOpts } from '../src/commands/search.js'
 import { detail } from '../src/commands/detail.js'
 
@@ -28,6 +28,28 @@ const HIDDEN_MARKUP = [
   '<script data-x="></script>">alert("HIDDEN script after a quoted close tag")</script>',
   '<style title=">">p { color: red } HIDDEN style after a quoted gt</style>',
   '<p aria-hidden="true" title="a hidden gem">Visible despite the words.</p>',
+  // Hidden in a browser, but each got past the regex helper: a character
+  // reference in the style, a tag name outside [a-zA-Z0-9-], a close tag whose
+  // name only starts like the hidden element's, and fallback content of
+  // elements whose body is never rendered.
+  '<p style="display&#58;none">HIDDEN behind a numeric reference</p>',
+  '<p style="display&colon;none">HIDDEN behind a named reference</p>',
+  '<my_el hidden>HIDDEN in an underscored tag</my_el>',
+  '<w:p hidden>HIDDEN in a prefixed tag</w:p>',
+  '<div hidden>HIDDEN before a near-namesake close</div_x>HIDDEN after it</div>',
+  '<iframe>HIDDEN iframe fallback</iframe>',
+  '<noembed>HIDDEN noembed</noembed>',
+  '<noframes>HIDDEN noframes</noframes>',
+  '<noscript>HIDDEN noscript</noscript>',
+  '<div hidden>HIDDEN before a hyphenated close</div-x>HIDDEN after it</div>',
+  '<template><template>HIDDEN in an inner template</template>HIDDEN after an inner template</template>',
+  '<section hidden><template></section></template>HIDDEN after a close tag in a template</section>',
+  '<div hidden><div title=a"b></div>HIDDEN after a quote in an unquoted value</div>',
+  // A tag-like string inside a quoted value is text. Read as markup, it would
+  // drop everything after it, the visible element below included.
+  '<p title="<iframe>"></p>',
+  '<p title="<!--"></p>',
+  '<my_el style="font-family:&quot;Calibri&quot;">Visible custom element.</my_el>',
 ].join('')
 const LEAKED = /HIDDEN|alert/
 
@@ -36,6 +58,7 @@ test('cleanHtml drops hidden markup and keeps visible text', () => {
   expect(text).not.toMatch(LEAKED)
   expect(text).toContain('Before')
   expect(text).toContain('Visible despite the words.')
+  expect(text).toContain('Visible custom element.')
   expect(text).toContain('After')
 })
 
@@ -61,4 +84,29 @@ test('search results carry no invisible characters', async () => {
   expect(JSON.stringify(out)).not.toMatch(INVISIBLE_CHAR)
   expect(JSON.stringify(out)).not.toMatch(LEAKED)
   expect(out.results[0].title).toBe('Digital Product Designer')
+})
+
+// How a browser reads tags and inline styles, checked on visibleHtml itself.
+test("visibleHtml reads tags and inline styles as a browser does", () => {
+  const text = (html: string) => visibleHtml(`<b>Before</b>${html}`).replace(/<[^>]*>/g, " ")
+  // A browser drops a tag left open at the end, and everything after it.
+  expect(text('<div hidden title="x>HIDDEN</div>after')).not.toContain("HIDDEN")
+  expect(text('<p title="x>HIDDEN in an unclosed tag')).not.toContain("HIDDEN")
+  // A CSS comment between `display:` and `none` still hides.
+  expect(text('<p style="display:/**/none">HIDDEN</p>')).not.toContain("HIDDEN")
+  // Each of these renders: HTML and CSS whitespace is ASCII only, a `;` inside
+  // a CSS string starts no declaration, and a tag-like string in a quoted
+  // value is text.
+  for (const html of [
+    "<div\u00a0hidden>Shown</div>",
+    "<p title=x\u00a0hidden>Shown</p>",
+    '<p style="display&#160;:none">Shown</p>',
+    '<p style="font-family:&quot;a;display:none&quot;">Shown</p>',
+    // An invalid value that only starts with `none` hides nothing.
+    '<p style="display:/**/none-block">Shown</p>',
+    '<p title="<iframe>">Shown</p>',
+  ]) {
+    expect(text(html)).toContain("Before")
+    expect(text(html)).toContain("Shown")
+  }
 })
