@@ -105,5 +105,6 @@ describe("decodeHtmlEntities", () => {
   test("does not decode twice: &amp;lt; stays as the text &lt;", () => {
     expect(decodeHtmlEntities("&amp;lt;b&amp;gt;")).toBe("&lt;b&gt;");
     expect(decodeHtmlEntities("a &amp; b &lt; c")).toBe("a & b < c");
+    expect(decodeHtmlEntities("&#38;amp; &#x26;eacute; &constructor;")).toBe("&amp; &eacute; &constructor;");
   });
 });

@@ -217,6 +217,7 @@ function numericEntity(cp: number): string {
 // literal "&uuml;" text until this table was added. Covers the Latin-1 letters that appear in
 // German (and other Western European languages) plus common punctuation entities.
 const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
   auml: "ä", ouml: "ö", uuml: "ü", szlig: "ß",
   Auml: "Ä", Ouml: "Ö", Uuml: "Ü",
   eacute: "é", egrave: "è", ecirc: "ê", euml: "ë",
@@ -237,17 +238,11 @@ const NAMED_ENTITIES: Record<string, string> = {
 }
 
 export function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
-    .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
-    .replace(/&([a-zA-Z]+);/g, (full, name) => NAMED_ENTITIES[name] ?? full)
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&") // last, so "&amp;lt;" stays "&lt;" instead of becoming "<"
+  return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g, (full, dec, hex, name) => {
+    if (dec !== undefined) return numericEntity(parseInt(dec, 10))
+    if (hex !== undefined) return numericEntity(parseInt(hex, 16))
+    return Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name]! : full
+  })
 }
 
 /** Convert the API's raw description HTML to clean plain text with paragraph breaks. */
