@@ -1,23 +1,28 @@
 * @jakob1379 @MadsLorentzen
+# keep-sorted start
+/portals/bd/bdjobstoday-search/ @Tutul191020
 /portals/ch/job-room-search/ @kblackma
+/portals/de/arbeitnow-search/ @ShamikM88
+/portals/de/arbeitsagentur-search/ @raytakus
+/portals/de/workingstudentjobs-search/ @Moez-Amer
 /portals/dk/jobbank-search/ @jakob1379 @MadsLorentzen
 /portals/dk/jobdanmark-search/ @jakob1379 @MadsLorentzen
 /portals/dk/jobindex-search/ @jakob1379 @MadsLorentzen
 /portals/dk/jobnet-search/ @jakob1379 @MadsLorentzen
-/portals/global/linkedin-search/ @jakob1379 @MadsLorentzen
-/portals/global/freehire-search/ @strelov1
-/portals/pl/nofluffjobs-search/ @janlukowicz
-/portals/pl/bulldogjob-search/ @janlukowicz
-/portals/global/into-design-systems-search/ @SimonDiff
-/portals/pl/solidjobs-search/ @janlukowicz
-/portals/bd/bdjobstoday-search/ @Tutul191020
-/portals/pl/justjoin-search/ @janlukowicz
-/portals/de/arbeitnow-search/ @ShamikM88
-/portals/global/gracklehq-search/ @juansturla
-/portals/fi/kuntarekry-search/ @Khadgarcs
 /portals/dk/thehub-search/ @Khadgarcs
-/portals/de/arbeitsagentur-search/ @raytakus
+/portals/fi/kuntarekry-search/ @Khadgarcs
+/portals/gb/nhsjobs-search/ @Ezzfreeze
+/portals/gb/reed-search/ @ellyess
+/portals/global/freehire-search/ @strelov1
+/portals/global/gamejobs-search/ @juansturla
+/portals/global/gracklehq-search/ @juansturla
+/portals/global/into-design-systems-search/ @SimonDiff
+/portals/global/linkedin-search/ @jakob1379 @MadsLorentzen
+/portals/global/remotegamejobs-search/ @juansturla
+/portals/pl/bulldogjob-search/ @janlukowicz
+/portals/pl/justjoin-search/ @janlukowicz
+/portals/pl/nofluffjobs-search/ @janlukowicz
+/portals/pl/solidjobs-search/ @janlukowicz
 /portals/tr/kariyernet-search/ @Kutlayy
 /portals/ua/djinni-search/ @alina-kolomenska
-/portals/global/remotegamejobs-search/ @juansturla
-/portals/gb/nhsjobs-search/ @Ezzfreeze
+# keep-sorted end
