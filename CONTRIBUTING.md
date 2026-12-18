@@ -6,6 +6,12 @@ This repo exists so the community can drive what it needs. [AI Job Search](https
 
 **The people who use a portal own it.** Owners review changes to their portal and keep it working against its board. The maintainers (@jakob1379, @MadsLorentzen) review what enters the repo and own the repo's own files, but they do not maintain your portal for you.
 
+## What belongs here
+
+**Job boards, not employer lists.** A portal searches a board where many employers post (a national job board, a niche board, an aggregator), so it finds jobs at employers you have not named yet. A site that searches across many employers is a board, even when its postings come from ATS feeds or an ATS vendor runs it.
+
+**Portals that read the careers pages of employers you name are declined.** That covers readers for applicant tracking systems (ATS) such as Greenhouse, Lever, Ashby, Workday and iCIMS. Their public job-board APIs answer for one customer at a time, so the portal has to be told which companies to read (a slug, a list, a watchlist) and only ever returns those companies' jobs, however many it covers. Your ATS setup is still welcome: share the CLI and your company list in [Show and tell](https://github.com/ai-job-search-dev/community-portals/discussions/categories/show-and-tell).
+
 ## Layout
 
 ```
@@ -24,7 +30,7 @@ portals/<country>/<board>-search/
 4. *Optional:* a country portal joins its country's wingman in the README header formation by itself once it merges, ranked by how many portals the country has. `global` portals do not fly. To give its wingman better plumage or a better 7x5 flag, edit its entry in `assets/mascot/wingmen.json` and preview it with [uv](https://docs.astral.sh/uv/): `uv run --no-project --with-requirements tools/requirements-mascot.txt python tools/build_formation.py --out /tmp/formation.gif`.
 5. Open a PR with a [Conventional Commits](https://www.conventionalcommits.org/) title, e.g. `feat(dk): add jobindex-search`; CI checks it with commitizen, and again on every title edit. CI runs without maintainer approval, unless your GitHub account is new and you have nothing merged here yet. One portal per PR.
 
-Every PR is read before it merges. The bar is not code quality. It is these five things:
+Every PR is read before it merges. A new portal must first fit [What belongs here](#what-belongs-here). Beyond that, the bar is not code quality. It is these five things:
 
 1. **The contract.** `search` (`--format json|table|plain`) and `detail` (`--format json|plain`, `table` optional) commands, JSON errors on stderr with exit 1, backoff on 429/5xx, zero runtime dependencies, tests, and a `Query syntax:` line under the search command in `SKILL.md` stating whether the board honours phrase quoting and which operators it supports (`/scrape` follows it). Declare any deviation in the PR ("this board has no pagination, so `--page` isn't supported").
 2. **A safety pass.** No install or lifecycle scripts, no `trustedDependencies`, `bunfig.toml` or `.npmrc`, no requests beyond the board you declare, nothing reading environment variables or files beyond what the skill needs.
