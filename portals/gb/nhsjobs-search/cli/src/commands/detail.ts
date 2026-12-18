@@ -33,7 +33,12 @@ export function normalizeId(input: string): string | null {
   if (!NHS_HOSTS.has(parsed.hostname.toLowerCase())) return null
   const m = parsed.pathname.match(/^\/candidate\/jobadvert\/([^/]+)\/?$/)
   if (!m) return null
-  const ref = decodeURIComponent(m[1])
+  let ref: string
+  try {
+    ref = decodeURIComponent(m[1])
+  } catch {
+    return null
+  }
   return REFERENCE.test(ref) ? ref : null
 }
 
@@ -50,11 +55,12 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
       return 1
     }
     const job = stripInvisible(parseAdvert(html, ref))
+    if (job.title === "(untitled)") {
+      writeError("Advert page has no heading; the page layout may have changed", "PARSE_FAILED")
+      return 1
+    }
     if (opts.format === "plain") {
-      const lines = [
-        job.title,
-        `${job.company || "—"} · ${job.location || "—"}`,
-        "",
+      const meta = [
         job.band ? `Band: ${job.band}${job.payScheme ? ` (${job.payScheme})` : ""}` : "",
         job.salary ? `Salary: ${job.salary}` : "",
         job.contractType ? `Contract: ${job.contractType}` : "",
@@ -62,13 +68,19 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
         job.date ? `Posted: ${job.date}` : "",
         job.closingDate ? `Closes: ${job.closingDate}` : "",
         `Status: ${STATUS_LABEL[job.applyState]}`,
+      ].filter(Boolean)
+      const lines = [
+        job.title,
+        `${job.company || "—"} · ${job.location || "—"}`,
+        "",
+        ...meta,
         "",
         job.description || "(no description)",
         "",
         `URL: ${job.url}`,
-        job.applyUrl ? `Apply: ${job.applyUrl}` : "",
-      ].filter((l, i, all) => l !== "" || (i > 0 && all[i - 1] !== ""))
-      process.stdout.write(lines.join("\n").trim() + "\n")
+        ...(job.applyUrl ? [`Apply: ${job.applyUrl}`] : []),
+      ]
+      process.stdout.write(lines.join("\n") + "\n")
     } else {
       process.stdout.write(JSON.stringify(job, null, 2) + "\n")
     }

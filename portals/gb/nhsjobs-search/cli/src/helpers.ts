@@ -84,18 +84,12 @@ function numericEntity(cp: number): string {
   return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ""
 }
 
+const NAMED_ENTITIES: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", amp: "&" }
+
 function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    // Numeric character references: decimal (&#233;) and hexadecimal (&#xE9;).
-    .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
-    .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
-    .replace(/&nbsp;/g, " ")
+  return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g, (m, dec, hex, name) =>
+    dec ? numericEntity(parseInt(dec, 10)) : hex ? numericEntity(parseInt(hex, 16)) : Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : m,
+  )
 }
 
 /**
@@ -228,10 +222,10 @@ export interface SearchPage {
 function xmlText(chunk: string, tag: string): string | null {
   const m = chunk.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))
   if (!m) return null
-  let raw = m[1]
+  const raw = m[1]
   const cdata = raw.match(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/)
-  raw = cdata ? cdata[1] : raw
-  const text = clean(raw)
+  // Outside CDATA, markup arrives entity-escaped: decode it first so visibleHtml sees the tags.
+  const text = clean(cdata ? cdata[1] : decodeHtmlEntities(raw))
   return text || null
 }
 
@@ -345,7 +339,7 @@ function sectionById(html: string, id: string): string | null {
   if (!open) return null
   const start = open.index + open[0].length
   const rest = html.slice(start)
-  const stop = rest.search(/<h2\b|<h3\b|<details\b|<\/div>/i)
+  const stop = rest.search(/<h2\b|<h3\b|<details\b/i)
   return stop === -1 ? rest : rest.slice(0, stop)
 }
 
@@ -410,7 +404,8 @@ export function parseAdvert(page: string, reference: string): JobDetail {
   let applyUrl: string | null = null
   if (apply) {
     try {
-      applyUrl = new URL(decodeHtmlEntities(apply[1]), ORIGIN).toString()
+      const href = new URL(decodeHtmlEntities(apply[1]), ORIGIN)
+      applyUrl = href.protocol === "https:" || href.protocol === "http:" ? href.toString() : null
     } catch {
       applyUrl = null
     }

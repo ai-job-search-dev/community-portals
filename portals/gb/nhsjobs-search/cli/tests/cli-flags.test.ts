@@ -21,6 +21,9 @@ describe("flags are never silently ignored", () => {
   test("empty --location", () => expectError(["search", "-l", "  "], "BAD_ARG", /location/));
   test("stray positional on search", () => expectError(["search", "nurse"], "BAD_ARG", /--query/));
   test("unknown command", () => expectError(["list"], "BAD_CMD"));
+  test("an inherited property is not a command", () => expectError(["__proto__"], "BAD_CMD"));
+  test("a malformed escape in a detail URL", () =>
+    expectError(["detail", "https://www.jobs.nhs.uk/candidate/jobadvert/%E0%A4%A"], "BAD_ID"));
 });
 
 describe("numeric flags", () => {
@@ -30,9 +33,9 @@ describe("numeric flags", () => {
     test(`--${name} rejects zero`, () =>
       expectError(["search", "-l", "Leeds", `--${name}`, "0"], "BAD_ARG", new RegExp(name)));
   }
-  test("--limit above 100", () => expectError(["search", "--limit", "101"], "BAD_ARG", /limit/));
+  test("--limit above the page size", () => expectError(["search", "--limit", "21"], "BAD_ARG", /limit/));
   test("--distance needs --location", () => expectError(["search", "--distance", "10"], "BAD_ARG", /--location/));
-  test("a negative number parses as a stray flag and fails", () => expectError(["search", "--page", "-2"], "UNKNOWN_FLAG"));
+  test("a negative number is a bad value, not a flag", () => expectError(["search", "--page", "-2"], "BAD_ARG", /page/));
 });
 
 describe("enum flags", () => {
