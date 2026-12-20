@@ -122,7 +122,7 @@ export function stripHtml(html: string): string {
       .replace(/<!--[\s\S]*?-->/g, " ")
       .replace(/<\/?[^>]+>/g, " ")
       // A browser drops a tag left open at the end, and everything after it.
-      .replace(/<[^>]*$/, ""),
+      .replace(/<\/?[a-zA-Z][^>]*$/, ""),
   )
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
