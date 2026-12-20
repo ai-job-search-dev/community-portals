@@ -186,8 +186,8 @@ export function htmlToText(html: string): string {
   let previous: string
   do {
     previous = text
-    // A stray "<" goes with the tag it precedes, so no pass can rebuild a tag and eat the words after it.
-    text = text.replace(/<+\/?[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g, "")
+    // Stray "<" and "/" go with the tag they precede, so a pass never rebuilds a tag for the next one.
+    text = text.replace(/<[<\/]*[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g, "")
   } while (text !== previous)
   return decodeHtmlEntities(text)
     .split("\n")

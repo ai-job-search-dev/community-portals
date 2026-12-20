@@ -195,7 +195,7 @@ describe("htmlToText", () => {
 
   test("strips nested markup without rebuilding a tag", () => {
     expect(htmlToText("<<b>script>alert(1)<</b>/script>")).toBe("script>alert(1)/script>")
-    expect(htmlToText("</<a>a>")).toBe("")
+    expect(htmlToText("</<a>a>")).toBe("a>")
   })
 
   test("keeps the words after a stray < before a tag", () => {
