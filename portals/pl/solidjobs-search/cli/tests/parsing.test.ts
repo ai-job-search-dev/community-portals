@@ -193,8 +193,15 @@ describe("htmlToText", () => {
     expect(htmlToText("<p>&amp;lt;tag&amp;gt;</p>")).toBe("&lt;tag&gt;")
   })
 
-  test("strips a tag that a first pass would rebuild from nested markup", () => {
-    expect(htmlToText("<<b>script>alert(1)<</b>/script>")).toBe("alert(1)")
+  test("strips nested markup without rebuilding a tag", () => {
+    expect(htmlToText("<<b>script>alert(1)<</b>/script>")).toBe("script>alert(1)/script>")
+  })
+
+  test("keeps the words after a stray < before a tag", () => {
+    expect(htmlToText("List<<code>String</code>>")).toBe("ListString>")
+    expect(htmlToText("Experience with <<b>Java</b> and teams >5 people")).toBe(
+      "Experience with Java and teams >5 people",
+    )
   })
 })
 
