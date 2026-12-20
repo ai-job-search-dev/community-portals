@@ -192,16 +192,6 @@ export function visibleHtml(html: string): string {
   return kept.join("")
 }
 
-export function stripHtml(html: string): string {
-  let text = visibleHtml(html)
-  let previous: string
-  do {
-    previous = text
-    text = text.replace(/<[^>]*>/g, "")
-  } while (text !== previous)
-  return text.replace(/\s+/g, " ").trim()
-}
-
 const JOBDANMARK_HOST = /(^|\.)jobdanmark\.dk$/i
 
 /**
