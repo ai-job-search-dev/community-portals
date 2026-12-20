@@ -28,11 +28,13 @@ Checks:
    exactly one line naming at least one valid owner (@user, @org/team or an
    email), every line mentioning portals names one existing portal folder (no
    globs, no country-level lines), no other line follows the first portal
-   line, each <board>-search name is unique across countries, and the file has
-   no whitespace but space, tab, LF and CRLF. Catches a portal nobody owns, a
+   line, portal lines are in path order, each <board>-search name is unique
+   across countries, and the file has no whitespace but space, tab, LF and
+   CRLF. Catches a portal nobody owns, a
    later line that overrides a portal's owners, a line that silently stops
-   matching, a line this guard splits and GitHub does not, and two boards that
-   collide when installed flat into .agents/skills/.
+   matching, a line this guard splits and GitHub does not, two boards that
+   collide when installed flat into .agents/skills/, and the append-at-the-end
+   habit that makes every two new-portal PRs conflict.
 
 Stdlib only. Exit 0 on success, 1 with a failure list otherwise.
 """
@@ -285,6 +287,7 @@ def check_codeowners() -> None:
         )
         return
     lines: dict = {}
+    previous = ""
     for number, raw in enumerate(text.splitlines(), start=1):
         fields = raw.split("#", 1)[0].split()
         if not fields:
@@ -307,6 +310,13 @@ def check_codeowners() -> None:
             continue
         portal = f"portals/{match.group(1)}/{match.group(2)}/"
         lines.setdefault(portal, []).append(number)
+        if portal < previous:
+            errors.append(
+                f"{where} is out of order: it sorts before /{previous} on the line above. Keep "
+                "portal lines sorted by path, so PRs adding portals insert in different places "
+                "instead of all appending at the end and conflicting."
+            )
+        previous = portal
         if not (ROOT / portal).is_dir():
             errors.append(f"{where} points at a missing folder; remove the line or fix the path.")
         if not owners:

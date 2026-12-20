@@ -1,0 +1,20 @@
+{
+  "name": "nhsjobs-cli",
+  "version": "1.0.0",
+  "description": "CLI for searching NHS Jobs (jobs.nhs.uk) through NHSBSA's public XML feed and reading public adverts - no authentication, zero runtime dependencies. Personal, non-commercial use (NHS Jobs terms).",
+  "type": "module",
+  "main": "src/cli.ts",
+  "bin": {
+    "nhsjobs-search": "src/cli.ts"
+  },
+  "scripts": {
+    "start": "bun run src/cli.ts",
+    "test": "bun test --timeout 30000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/bun": "1.4.5"
+  }
+}
