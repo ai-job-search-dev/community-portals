@@ -47,7 +47,7 @@ Run it on your own responsibility.
 bun run .agents/skills/linkedin-search/cli/src/cli.ts search --location "<place>" [flags]
 ```
 
-Query syntax: phrase quoting not honoured; OR not verified.
+Query syntax: phrase quoting and OR not verified; the guest search endpoint reports no result total, so the bare-vs-quoted count comparison cannot run. Pass multi-word terms bare.
 
 Key flags:
 - `--location <text>` / `-l <text>` — **required.** A LinkedIn place string, e.g. `"Mumbai, Maharashtra, India"`, `"Berlin, Germany"`, `"London, United Kingdom"`, or `"Remote"`.
