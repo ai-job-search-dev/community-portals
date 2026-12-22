@@ -99,6 +99,14 @@ describe("detail against the saved advert page", () => {
     expect(JSON.parse(result.stderr).code).toBe("NOT_FOUND");
   });
 
+  for (const blank of ["&nbsp;", "&#8203;"]) {
+    test(`a blank advert heading (${blank}) is a parse failure`, async () => {
+      const { result } = await runWithFixtures(["detail", "C9201-26-00134"], { advertHtml: `<html><body><h1 id="heading">${blank}</h1></body></html>` });
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stderr).code).toBe("PARSE_FAILED");
+    });
+  }
+
   test("a page without an advert heading is a parse failure", async () => {
     const { result } = await runWithFixtures(["detail", "C9201-26-00134"], { advertHtml: "<html><body><main>Search results</main></body></html>" });
     expect(result.exitCode).toBe(1);

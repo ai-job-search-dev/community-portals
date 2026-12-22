@@ -186,7 +186,7 @@ function stripTags(html: string): string {
 }
 
 function clean(html: string): string {
-  return decodeHtmlEntities(stripTags(html))
+  return decodeHtmlEntities(stripTags(html)).trim()
 }
 
 
