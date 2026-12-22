@@ -179,6 +179,12 @@ class SecurityGuardsTest(unittest.TestCase):
                 self.write_lockfile({"zod": entry})
                 self.assert_fails("'zod' is not a plain npm registry version")
 
+    def test_scoped_package_swapped_for_its_unscoped_namesake_fails(self):
+        for key in ("@bunli/utils", "zod/@bunli/utils"):
+            with self.subTest(key):
+                self.write_lockfile({key: ["utils@0.3.1", "", {}, "sha512-abc=="]})
+                self.assert_fails(f"{key!r} is not a plain npm registry version")
+
     def test_escaped_lockfile_url_fails(self):
         self.write_lockfile({"zod": ["zod@4.6.7", "URL", {}, "sha512-abc=="]})
         lockfile = self.portal / "cli" / "bun.lock"

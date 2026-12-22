@@ -55,8 +55,8 @@ FORBIDDEN_SCRIPTS = {
 }
 INSTALL_CONFIG_FILES = ("bunfig.toml", ".npmrc")
 LOCKFILE_KEYS = {"lockfileVersion", "configVersion", "workspaces", "packages"}
-# bun.lock is JSON plus trailing commas. Matching strings first keeps their commas.
-TRAILING_COMMA = re.compile(r'("(?:[^"\\]|\\.)*")|,(?=\s*[}\]])')
+# bun.lock is JSON plus trailing commas.
+TRAILING_COMMA = re.compile(r",(?=\s*[}\]])")
 REGISTRY_PACKAGE = re.compile(r"((?:@[\w.-]+/)?[\w.-]+)@\d+\.\d+\.\d+[\w.+-]*")
 
 # !`command` (which may span lines) and ```! fenced blocks run when the skill
@@ -216,11 +216,12 @@ def _reject_duplicate_keys(pairs):
     return dict(pairs)
 
 
+def _portal_manifests() -> list:
+    return sorted(p for p in ROOT.glob("portals/**/package.json") if "node_modules" not in p.parts)
+
+
 def check_package_manifests() -> None:
-    manifests = [
-        p for p in ROOT.glob("portals/**/package.json") if "node_modules" not in p.parts
-    ]
-    for manifest in sorted(manifests):
+    for manifest in _portal_manifests():
         relpath = manifest.relative_to(ROOT)
         try:
             data = json.loads(
@@ -266,24 +267,22 @@ def _from_registry(key: str, entry) -> bool:
     """Whether a bun.lock entry is `["<name>@<version>", "", {...}, "sha512-..."]`.
 
     The second field is empty for the default registry and a URL otherwise. The
-    key is the package's place in node_modules, so it must end in the same name.
+    key is the package's place in node_modules, so its last name, scope
+    included, must be the same: `@bunli/utils` is not `utils`.
     """
     if not (isinstance(entry, list) and len(entry) == 4 and isinstance(entry[0], str)):
         return False
     match = REGISTRY_PACKAGE.fullmatch(entry[0])
     return bool(
         match
-        and f"/{key}".endswith(f"/{match.group(1)}")
+        and re.search(r"(@[^/]+/)?[^/]*$", key).group() == match.group(1)
         and entry[1] == ""
         and str(entry[3]).startswith("sha512-")
     )
 
 
 def check_lockfiles() -> None:
-    manifests = [
-        p for p in ROOT.glob("portals/**/package.json") if "node_modules" not in p.parts
-    ]
-    for manifest in sorted(manifests):
+    for manifest in _portal_manifests():
         lockfile = manifest.parent / "bun.lock"
         relpath = lockfile.relative_to(ROOT)
         if not lockfile.exists():
@@ -294,7 +293,7 @@ def check_lockfiles() -> None:
             continue
         try:
             data = json.loads(
-                TRAILING_COMMA.sub(lambda m: m.group(1) or "", lockfile.read_text(encoding="utf-8")),
+                TRAILING_COMMA.sub("", lockfile.read_text(encoding="utf-8")),
                 object_pairs_hook=_reject_duplicate_keys,
             )
             unknown = sorted(set(data) - LOCKFILE_KEYS)
@@ -308,8 +307,8 @@ def check_lockfiles() -> None:
             if not _from_registry(key, entry):
                 errors.append(
                     f"{relpath}: {key!r} is not a plain npm registry version of that package. "
-                    "A URL, git repo or alias here makes `bun install` fetch code the manifest "
-                    "does not name."
+                    "A URL, git repo or alias, a dependency's own alias included, makes "
+                    "`bun install` fetch something other than the package it names."
                 )
 
 
