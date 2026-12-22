@@ -194,17 +194,19 @@ describe("htmlToText", () => {
     expect(htmlToText("<p>&#38;amp; &#x26;amp;</p>")).toBe("&amp; &amp;")
   })
 
-  test("strips nested markup without rebuilding a tag", () => {
-    expect(htmlToText("<<b>script>alert(1)<</b>/script>")).toBe("script>alert(1)/script>")
-    expect(htmlToText("</<a>a>")).toBe("a>")
+  test("keeps a < that a browser shows before a tag", () => {
+    expect(htmlToText("age <<strong>30</strong> years")).toBe("age <30 years")
+    expect(htmlToText("List<<code>String</code>>")).toBe("List<String>")
+    expect(htmlToText("Experience with <<b>Java</b> and teams >5 people")).toBe(
+      "Experience with <Java and teams >5 people",
+    )
+    expect(htmlToText("<<b>script>alert(1)<</b>/script>")).toBe("<script>alert(1)</script>")
+    expect(htmlToText("</<a>a>")).toBe("</a>")
   })
 
-  test("keeps the words after a stray < before a tag", () => {
-    expect(htmlToText("List<<code>String</code>>")).toBe("ListString>")
-    expect(htmlToText("Experience with <<b>Java</b> and teams >5 people")).toBe(
-      "Experience with Java and teams >5 people",
-    )
-  })
+  test("stays fast on a long run of <", () => {
+    expect(htmlToText("<".repeat(100_000))).toBe("<".repeat(100_000))
+  }, 1000)
 })
 
 describe("detail expiry", () => {
