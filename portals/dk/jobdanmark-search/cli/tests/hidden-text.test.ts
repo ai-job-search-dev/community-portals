@@ -37,6 +37,17 @@ const HIDDEN_MARKUP = [
   '<noembed>HIDDEN noembed</noembed>',
   '<noframes>HIDDEN noframes</noframes>',
   '<noscript>HIDDEN noscript</noscript>',
+  // Each style hides, though a quote or `/*` in it can be misread as opening a
+  // string or comment that swallows `;display:none`.
+  '<p style="font-family:&quot;A&quot ;display:none">HIDDEN after a reference with no semicolon</p>',
+  `<p style='a:\\";display:none'>HIDDEN after an escaped double quote</p>`,
+  `<p style="a:\\';display:none">HIDDEN after an escaped single quote</p>`,
+  '<p style="a:\\/*;display:none">HIDDEN after an escaped slash</p>',
+  `<p style="font-family:'A&#13;;display:none">HIDDEN after a string ended by a carriage return</p>`,
+  `<p style="font-family:'A&#12;;display:none">HIDDEN after a string ended by a form feed</p>`,
+  `<p style="background:url(a'b);display:none">HIDDEN after a quote in an unquoted url</p>`,
+  // After `<!--<script>`, the first `</script>` does not end the outer script.
+  '<script><!--<script></script>HIDDEN in a double-escaped script</script>',
   '<div hidden>HIDDEN before a hyphenated close</div-x>HIDDEN after it</div>',
   '<template><template>HIDDEN in an inner template</template>HIDDEN after an inner template</template>',
   '<section hidden><template></section></template>HIDDEN after a close tag in a template</section>',
@@ -54,7 +65,9 @@ const INVISIBLE_CHAR = /[\u{E0000}-\u{E007F}‮​⁦\u001B﻿]/u;
 
 // The two page shapes `detail` parses, with hostile text where the employer
 // controls it. JSON-LD carries the description as HTML inside a JSON string,
-// with "</" escaped as a server must so the markup cannot close the script.
+// with "<" and "&" escaped, as many
+// servers do: the markup can then neither close the script nor, with
+// `<!--<script>`, keep it open, and no character reference is decoded early.
 const JSON_LD_PAGE = `<!doctype html><html><head>
 <script type="application/ld+json">${JSON.stringify({
   "@context": "https://schema.org",
@@ -63,7 +76,7 @@ const JSON_LD_PAGE = `<!doctype html><html><head>
   datePosted: "2026-09-01",
   hiringOrganization: { "@type": "Organization", name: `Acme${INVISIBLE}` },
   description: `<p>Build pipelines.${INVISIBLE}</p>${HIDDEN_MARKUP}<p>Ship them.</p>`,
-}).replace(/<\//g, "<\\/")}</script></head><body></body></html>`;
+}).replace(/[<&]/g, (c) => (c === "<" ? "\\u003c" : "\\u0026"))}</script></head><body></body></html>`;
 
 const RENDERED_PAGE = `<!doctype html>
 <html lang="da">
@@ -202,8 +215,20 @@ test("visibleHtml reads tags and inline styles as a browser does", () => {
     // An invalid value that only starts with `none` hides nothing.
     '<p style="display:/**/none-block">Shown</p>',
     '<p title="<iframe>">Shown</p>',
+    // An escaped quote does not end a string, and an escaped `;` ends nothing.
+    '<p style="font-family:&quot;a\\&quot;;display:none&quot;">Shown</p>',
+    '<p style="a:\\;display:none">Shown</p>',
   ]) {
     expect(text(html)).toContain("Before");
     expect(text(html)).toContain("Shown");
   }
+});
+
+// A regex took over a second on these, and gave up on the longest ones.
+test("visibleHtml reads a long style full of escaped quotes quickly", () => {
+  const start = performance.now();
+  const out = visibleHtml(`<p style="a:'${"\\'".repeat(32000)}\n;display:/**/none">HIDDEN</p><p>Shown</p>`);
+  expect(performance.now() - start).toBeLessThan(500);
+  expect(out).not.toContain("HIDDEN");
+  expect(out).toContain("Shown");
 });

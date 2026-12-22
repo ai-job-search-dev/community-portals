@@ -214,12 +214,14 @@ const TAG_SEP = String.raw`[\t\n\f\r /]`
 // A tag's attributes, as the HTML tokenizer reads them. A name starts with any
 // character but whitespace, `/` or `>` (`=` included) and runs to whitespace,
 // `/`, `>` or `=`. A value follows `=`: quoted, where a quote left open runs to
-// the end of the input, or unquoted, running to whitespace or `>`, quotes
-// included. A quote anywhere else is an ordinary character. Every part matches
-// as much as it can and the next part cannot start inside it, so any input has
-// one parse and a failed match backtracks in linear time.
+// the end of the input; unquoted, starting with neither a quote nor whitespace
+// and running to whitespace or `>`, quotes included; or missing, right before
+// `>` or the end. A quote anywhere else is an ordinary character. Every part
+// matches as much as it can, and no two of them can start at the same
+// character, so any input has one parse and a failed match (ATTRS before a bare
+// `>`) backtracks in linear time.
 const ATTR_NAME = String.raw`[^\t\n\f\r />][^\t\n\f\r />=]*(?![^\t\n\f\r />=])`
-const ATTR_VALUE = String.raw`"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\t\n\f\r >]*(?![^\t\n\f\r >])`
+const ATTR_VALUE = String.raw`"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\t\n\f\r >"'][^\t\n\f\r >]*(?![^\t\n\f\r >])|(?=>|$)`
 const ATTRS = String.raw`(?:${WS}|/|${ATTR_NAME}(?:${WS}*=${WS}*(?:${ATTR_VALUE})|(?!${WS}*=)))*`
 // A tag ends at `>`, or at the end of the input when it is left open.
 const TAG_END = String.raw`(?:>|$)`
@@ -238,6 +240,35 @@ const ATTRIBUTE = new RegExp(String.raw`(${ATTR_NAME})(?:${WS}*=${WS}*(?:"([^"]*
 const RAW_TEXT_TAGS = new Set(["script", "style", "iframe", "noembed", "noframes", "noscript"])
 
 /**
+ * Where a raw-text element ends: past its close tag, or at the end of the input
+ * when it has none. After `<!--` in a script, a nested `<script>` takes the next
+ * `</script>` for itself, until `-->`: a browser still reads
+ * `<script><!--<script></script>` as script.
+ */
+function rawTextEnd(html: string, name: string, from: number): number {
+  const mark = new RegExp(String.raw`<!--|-->|<(/?)${name}(?=${TAG_SEP}|>)`, "gi")
+  mark.lastIndex = from
+  let inComment = false
+  let nested = false
+  let m: RegExpExecArray | null
+  while ((m = mark.exec(html)) !== null) {
+    if (m[0] === "-->") {
+      inComment = nested = false
+    } else if (m[0] === "<!--") {
+      inComment = name === "script"
+      mark.lastIndex -= 2 // the dashes of `<!-->` open and close it
+    } else if (m[1] && !nested) {
+      const rest = new RegExp(ATTRS + TAG_END, "y")
+      rest.lastIndex = mark.lastIndex
+      return rest.exec(html) ? rest.lastIndex : html.length
+    } else {
+      nested = !m[1] && inComment
+    }
+  }
+  return html.length
+}
+
+/**
  * Drop comments, raw-text blocks, and a tag left open at the end of the input
  * (a browser drops that tag and everything after it). Whole tags are read in
  * one pass, so `<iframe>` or `<!--` inside a quoted attribute value is text.
@@ -253,11 +284,7 @@ function dropNeverRendered(html: string): string {
     if (name !== undefined && closed && (m[1] || !RAW_TEXT_TAGS.has(name))) continue
     let end = token.lastIndex
     if (name !== undefined && closed) {
-      // Raw text runs to the first close tag of the same name; an unclosed
-      // block runs to the end.
-      const close = new RegExp(String.raw`</${name}(?=${TAG_SEP}|>|$)${ATTRS}${TAG_END}`, "gi")
-      close.lastIndex = end
-      end = close.exec(html) ? close.lastIndex : html.length
+      end = rawTextEnd(html, name, end)
       token.lastIndex = end
     }
     kept.push(html.slice(from, m.index))
@@ -279,33 +306,87 @@ const ASCII_REFS = new Map(Object.entries({
   fjlig: "fj",
 }))
 
-/** Decode the character references in an attribute value that can matter to CSS, as a browser does before CSS reads it. */
+/**
+ * Decode the character references in an attribute value that can matter to CSS,
+ * as a browser does before CSS reads it. The oldest names also work without
+ * their `;`, unless `=` or a letter or digit follows.
+ */
 function decodeAttrValue(value: string): string {
-  return value.replace(/&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([a-zA-Z][a-zA-Z0-9]*);)/g, (ref, hex, dec, name) => {
-    if (name !== undefined) return ASCII_REFS.get(name) ?? ref
+  const ref = /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([a-zA-Z][a-zA-Z0-9]*);|(quot|QUOT|amp|AMP|lt|LT|gt|GT)(?![a-zA-Z0-9=]))/g
+  return value.replace(ref, (whole, hex, dec, name, legacy) => {
+    if (name !== undefined || legacy !== undefined) return ASCII_REFS.get(name ?? legacy) ?? whole
     const cp = hex !== undefined ? parseInt(hex, 16) : parseInt(dec, 10)
     return String.fromCodePoint(cp > 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? cp : 0xfffd)
   })
 }
 
-// A CSS comment or string, read left to right so a quote inside a comment, or
-// `/*` inside a string, is not one.
-const CSS_COMMENT_OR_STRING = /\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\[\s\S])*(?:"|$)|'(?:[^'\\\n]|\\[\s\S])*(?:'|$)/g
-// The keyword must end there: `none-block` or `none\9` is another, invalid
-// value, which a browser ignores.
+/**
+ * An inline style as the CSS tokenizer splits it: escapes decoded, each comment
+ * read as a space, and strings and unquoted `url(...)` emptied, since nothing
+ * inside them starts a declaration. It reads left to right, one character at a
+ * time, so that a quote or `/*` counts only where a browser counts it, and so
+ * that a long style takes linear time.
+ */
+function readInlineCss(css: string): string {
+  const out: string[] = []
+  const escape = /\\(?:([0-9a-fA-F]{1,6})[\t\n ]?|([^\n])|$)/y
+  const quoteNext = /[\t\n ]*["']/y
+  // The index of the first unescaped `end` (or newline, in a string) from `at` on.
+  const skipTo = (end: string, at: number, inString: boolean): number => {
+    while (at < css.length && css[at] !== end && !(inString && css[at] === "\n")) at += css[at] === "\\" ? 2 : 1
+    return at
+  }
+  let i = 0
+  while (i < css.length) {
+    const c = css[i]
+    if (c === "\\") {
+      // An escaped character is part of a name, whatever it is, so one that
+      // cannot spell a hiding declaration becomes a stand-in letter.
+      escape.lastIndex = i
+      const m = escape.exec(css)
+      const cp = m?.[1] ? parseInt(m[1], 16) : (m?.[2]?.charCodeAt(0) ?? 0)
+      out.push(!m ? c : cp < 0x80 && /[-_a-zA-Z0-9]/.test(String.fromCharCode(cp)) ? String.fromCharCode(cp) : "\ufffd")
+      i = m ? escape.lastIndex : i + 1
+    } else if (c === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2)
+      out.push(" ")
+      i = end < 0 ? css.length : end + 2
+    } else if (c === '"' || c === "'") {
+      // A newline ends a string too, and is not part of it.
+      const end = skipTo(c, i + 1, true)
+      out.push('"')
+      i = css[end] === c ? end + 1 : end
+    } else {
+      out.push(c)
+      i++
+      // `url(` takes everything up to `)`, unless a quoted string follows.
+      quoteNext.lastIndex = i
+      if (c === "(" && /(?:^|[^-_a-zA-Z0-9#@\u0080-\uffff])url\($/i.test(out.slice(-5).join("")) && !quoteNext.test(css)) {
+        i = skipTo(")", i, false)
+      }
+    }
+  }
+  return out.join("")
+}
+
+// A declaration starts the style or follows `;`, or `}` after an at-rule's
+// block. The keyword must end there: `none-block` or `none\9` is another,
+// invalid value, which a browser ignores.
 const HIDING_STYLE = new RegExp(
-  String.raw`(?:^|;)${WS}*(?:display${WS}*:${WS}*none|visibility${WS}*:${WS}*hidden|mso-hide${WS}*:${WS}*all)(?![-_a-zA-Z0-9\\]|[^\0-\x7F])`,
+  String.raw`(?:^|[;}])${WS}*(?:display${WS}*:${WS}*none|visibility${WS}*:${WS}*hidden|mso-hide${WS}*:${WS}*all)(?![-_a-zA-Z0-9\\]|[^\0-\x7F])`,
   "i",
 )
 
 /**
  * Whether an inline style hides its element, read as a browser reads it:
- * character references decoded first, so `display&#58;none` hides, then CSS
- * comments and strings blanked, so a comment between `display:` and `none`
- * still hides and a `;` inside a quoted font name does not start a declaration.
+ * character references decoded first, so `display&#58;none` hides, then CSS's
+ * newlines (a carriage return or form feed is one) and tokens. Brackets are not
+ * tracked, so a hiding declaration inside `(...)` counts, though a browser
+ * ignores it: that drops visible text, the safe side.
  */
 function isHidingStyle(style: string): boolean {
-  return HIDING_STYLE.test(decodeAttrValue(style).replace(CSS_COMMENT_OR_STRING, " "))
+  const css = decodeAttrValue(style.replace(/\r\n?/g, "\n")).replace(/\r\n?|\f/g, "\n").replace(/\0/g, "\ufffd")
+  return HIDING_STYLE.test(readInlineCss(css))
 }
 
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"])
