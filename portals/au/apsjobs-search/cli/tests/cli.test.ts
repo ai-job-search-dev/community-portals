@@ -228,6 +228,9 @@ test("text and dates are cleaned; an unreadable entry is skipped", () => {
 test("text survives as a reader sees it", () => {
   expect(clean("It&rsquo;s 5 &ndash; 6, don&#146;t, caf&eacute;")).toBe("It\u2019s 5 \u2013 6, don\u2019t, caf\u00e9")
   expect(clean("Salary < 100k and > 50k, or <$90k>, a<=b")).toBe("Salary < 100k and > 50k, or <$90k>, a<=b")
+  expect(clean("9&colon;30 &alpha; &Eacute;cole &frac12; &AMP; &unknown;")).toBe("9:30 \u03b1 \u00c9cole \u00bd & &unknown;")
+  expect(clean("<textarea>One &amp; <b>two</b></textarea>three")).toBe("One & <b>two</b> three")
+  expect(clean("<dialog open>Seen</dialog><details><summary>More</summary>Text</details>")).toBe("Seen More Text")
   expect(clean('<p title="a > b">See <b>n</b>ow</p>')).toBe("See now")
   for (const style of ["opacity:0.9", "font-size:0.9em", "font-size:10px", "display:block"]) expect(clean(`<p style="${style}">Seen</p>`)).toBe("Seen")
   expect(clean("<div hidden><div>X</div><br><b>X</b></div>Seen")).toBe("Seen")
@@ -239,6 +242,7 @@ test("text hidden from readers never gets through", () => {
     '<p style="display&#58;none">X</p>', '<p style="display&#58none">X</p>', '<p style="display&colon;none">X</p>',
     '<p style="display:/**/none">X</p>', '<p style="display:no\\6e e">X</p>', '<p style="d\\isplay:none">X</p>',
     '<p style="visibility:collapse">X</p>', '<p style="opacity:.0">X</p>', '<p style="font-size:0px">X</p>',
+    "<dialog>X</dialog>", "<div popover>X</div>", "<textarea hidden>X</textarea>", "<div hidden><textarea>X</textarea></div>",
     "<noscript>X</noscript>", "<iframe>X</iframe>", "<noembed>X</noembed>", "<noframes>X</noframes>", "<title>X</title>", "<template>X</template>",
     "<script>'</p>'X</script >", "<!-- > X -->", "<!-- X", "<!X>", "</ X>", "<p title='X", "<svg><desc>X</desc></svg>",
     // Close tags a browser ignores or repairs must not end the hidden part early.

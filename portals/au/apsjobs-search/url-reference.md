@@ -30,8 +30,9 @@ The site's job page also calls `updatePageViewCount`, which writes. The CLI neve
 The CLI asks for up to three of these 15-row pages per `--page`, one after another, and stops as soon as it
 has enough. `--jobage` is applied to
 those rows by the CLI, ends the search at the first job past the cutoff, and drops undated jobs. That relies
-on the board's newest-first order, which held over the first 90 rows; `meta.hasMore` says when the cutoff was
-not reached within the page.
+on the board's newest-first order, which held over the first 90 rows; `meta.hasMore` is
+`true` when matching rows were cut by `--limit`, or when the page ended before both the cutoff and the board's
+last row, so older rows may still match.
 
 ## Query syntax check
 
