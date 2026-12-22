@@ -25,7 +25,7 @@ portals/<country>/<board>-search/
 1. Generate it with `/add-portal` in your AI Job Search checkout. That command is the portal contract.
 2. Copy the generated `.agents/skills/<board>-search/` folder to `portals/<country>/<board>-search/` here. `<country>` is the ISO 3166-1 alpha-2 code in lowercase (`gb`, not `uk`), or `global`.
 3. Add yourself as its owner in `.github/CODEOWNERS` (see below). Insert your line where it belongs in path order, not at the end; CI checks the order, and appending at the end makes every two new-portal PRs conflict.
-4. *Optional:* a country portal joins its country's wingman in the README header formation by itself once it merges, ranked by how many portals the country has. `global` portals do not fly. To give its wingman better plumage or a better 7x5 flag, edit its entry in `assets/mascot/wingmen.json` and preview it with [uv](https://docs.astral.sh/uv/): `uv run --no-project --with-requirements tools/requirements-mascot.txt python tools/build_formation.py --out /tmp/formation.gif`.
+4. *Optional:* a country portal joins its country's wingman in the README header formation by itself once it merges, ranked by how many portals the country has. `global` portals do not fly. To give its wingman better plumage or a better 7x5 flag, edit its entry in `assets/mascot/wingmen.json` and preview it with [uv](https://docs.astral.sh/uv/): `uv run --group mascot python tools/build_formation.py --out /tmp/formation.gif`.
 5. Open a PR with a [Conventional Commits](https://www.conventionalcommits.org/) title, e.g. `feat(dk): add jobindex-search`; CI checks it with commitizen, and again on every title edit. CI runs without maintainer approval, unless your GitHub account is new and you have nothing merged here yet. One portal per PR.
 
 Every PR is read before it merges. A new portal must fit [What belongs here](#what-belongs-here) and pass these five checks; the bar is not code quality:
@@ -36,7 +36,7 @@ Every PR is read before it merges. A new portal must fit [What belongs here](#wh
 4. **robots.txt and terms respected.** Document what the site allows and what the skill stays off, quoting the current terms with their date. Paths `robots.txt` disallows are never requested. Boards whose terms restrict automated access ship `enabled: false` (see 3); boards that technically block it stay on the WebSearch fallback rather than getting a workaround.
 5. **Search only.** Portals read postings. Nothing here fills in or submits applications.
 
-Run what CI runs, in the portal's `cli/` folder: `bun install`, `bun run typecheck`, `bun test`. Tests stay network-free; CI makes no live portal requests, on purpose.
+Run what CI runs, in the portal's `cli/` folder: `bun install`, `bun run typecheck`, `bun test`. Commit the `bun.lock` that `bun install` writes, and rerun it after changing `package.json`; CI fails without a matching one. Tests stay network-free; CI makes no live portal requests, on purpose.
 
 **License:** by contributing, you license your contribution under this repo's [MIT license](LICENSE), as upstream. Keep the license and attribution of anything you bring from a fork.
 
