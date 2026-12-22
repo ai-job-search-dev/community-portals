@@ -38,7 +38,7 @@ bun run .agents/skills/apsjobs-search/cli/src/cli.ts search [flags]
 bun run .agents/skills/apsjobs-search/cli/src/cli.ts detail <id|url> [--format json|plain]
 ```
 
-Query syntax: every word must match; double quotes inside the argument narrow to a phrase, word order included; `OR` between terms works; single quotes are ignored.
+Query syntax: every word must match; double quotes inside the argument narrow to a phrase, word order included; `OR` between terms works; single quotes are ignored; the words `or`, `and` and `not` act as operators in any case and `*` ends a word stem, so leave them out of plain terms; other punctuation is ignored, so `C++` searches for `C`.
 
 | Flag | Meaning |
 |---|---|
@@ -46,9 +46,9 @@ Query syntax: every word must match; double quotes inside the argument narrow to
 | `--location`, `-l <state>` | `ACT`, `NSW`, `NT`, `QLD`, `SA`, `TAS`, `VIC`, `WA` or `International`. For a city, add it to `--query`. |
 | `--category <name>` | APSJobs category, or a part that fits only one, such as `ict` or `finance`. |
 | `--level <codes>` | `APS1` to `APS6`, `EL1`, `EL2`, `SES1` to `SES3`. Separate several with commas. |
-| `--jobage <days>` | Posted within N days. |
-| `--page <n>` | 1-indexed, 15 per page (fixed by the board), newest first. |
-| `--limit`, `-n <n>` | Cap the results shown. |
+| `--jobage <days>` | Posted within N days, counted in Canberra calendar days. Jobs without a readable posting date are left out. |
+| `--page <n>` | 1-indexed, 45 per page, newest first. |
+| `--limit`, `-n <n>` | Cap the results shown, up to 45. The board sends 15 at a time, so 20 takes two requests. |
 | `--format json\|table\|plain` | Default `json`. `detail` takes `json` or `plain`. |
 
 ## Examples
@@ -63,6 +63,11 @@ bun run .agents/skills/apsjobs-search/cli/src/cli.ts detail a05OY00000SNk5FYAT -
 
 ## Notes
 
+- **Check `initiatives` before recommending a job.** "Identified Indigenous Position", "Affirmative Measure
+  vacancy" and "APS Employees Only" limit who may apply, and the advertisement does not always repeat it.
+  Table and plain output mark these jobs with `*`.
+- `meta.hasMore` is `true` when more jobs may match. Raise `--limit` first: `--page 2` always starts at the
+  46th job, whatever the limit.
 - Results also carry `classification`, `salary`, `employmentType`, `category`, `deadline` (the closing
   date) and `vacancyNumber`. `detail` adds `description`, `contact`, `officeArrangement` and `applyUrl`.
 - `meta.total` is `null` with `--jobage`, because the board's count ignores posting age.

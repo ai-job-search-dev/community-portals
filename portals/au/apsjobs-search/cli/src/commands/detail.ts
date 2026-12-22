@@ -1,4 +1,4 @@
-import { CliError, fetchJob, normalizeId, writeError } from "../helpers.js"
+import { CliError, fetchJob, isRestricted, normalizeId, writeError } from "../helpers.js"
 
 export async function runDetail(input: string, format: "json" | "plain"): Promise<number> {
   const id = normalizeId(input)
@@ -25,6 +25,7 @@ export async function runDetail(input: string, format: "json" | "plain"): Promis
         `Type: ${job.employmentType ?? "-"} · Office: ${job.officeArrangement ?? "-"}`,
         `Posted: ${job.date ?? "-"} · Closes: ${job.deadline ?? "-"}`,
         `Vacancy: ${job.vacancyNumber ?? "-"} · Contact: ${job.contact ?? "-"}`,
+        `Programs and initiatives: ${job.initiatives ?? "-"}${isRestricted(job) ? " (limited to certain applicants)" : ""}`,
         "",
         job.description ?? "(no description)",
         "",

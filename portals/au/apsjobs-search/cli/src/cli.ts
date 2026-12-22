@@ -19,8 +19,8 @@ SEARCH FLAGS
   --category <name>       Job category, or a part that fits only one, e.g. ict.
   --level <codes>         APS1-APS6, EL1, EL2, SES1-SES3; comma-separated.
   --jobage <days>         Posted within N days.
-  --page <n>              1-indexed page, 15 per page. Default 1.
-  --limit, -n <n>         Cap the results shown.
+  --page <n>              1-indexed page, 45 per page. Default 1.
+  --limit, -n <n>         Cap the results shown, up to 45.
   --format <fmt>          json (default) | table | plain.
 
 EXAMPLES
@@ -46,7 +46,9 @@ async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv
   if (!command || command === "--help" || command === "-h" || rest.includes("--help") || rest.includes("-h")) {
     process.stdout.write(HELP)
-    return command ? 0 : 1
+    if (command) return 0
+    writeError("No command given; use search or detail", "BAD_CMD")
+    return 1
   }
   // parseArgs is strict: an unknown flag or a missing value throws rather than being ignored.
   try {

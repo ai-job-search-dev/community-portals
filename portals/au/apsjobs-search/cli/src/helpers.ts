@@ -2,12 +2,14 @@
 // It is a Salesforce site: every read is a POST to one endpoint naming a method.
 // No login, cookie or token is involved.
 
-import { clean, stripInvisible, visibleHtml } from "./html.js"
+import { blockText, clean, stripInvisible } from "./html.js"
 
 export const BASE_URL = "https://www.apsjobs.gov.au"
 export const ENDPOINT = `${BASE_URL}/s/sfsites/aura?r=1&aura.ApexAction.execute=1`
-/** Fixed by the board. */
-export const PAGE_SIZE = 15
+/** Rows per request, fixed by the board. */
+const BOARD_PAGE = 15
+/** Rows per --page: up to three requests, made only while more rows are wanted. */
+export const PAGE_SIZE = 45
 
 const UA = "Mozilla/5.0 (compatible; apsjobs-cli/1.0)"
 
@@ -28,8 +30,8 @@ const text = (v: unknown): string | null => (typeof v === "string" ? clean(v) ||
 /** The only two methods this CLI calls. Both read; the site's page-view counter is never touched. */
 type Method = "retrieveJobListings" | "getJobDetails"
 
-/** POST with exponential backoff on 429/5xx. Returns null on a 404. */
-async function post(body: URLSearchParams): Promise<string | null> {
+/** POST with exponential backoff on 429/5xx. */
+async function post(body: URLSearchParams): Promise<string> {
   const maxRetries = 6
   let delay = 500
   for (let attempt = 0; ; attempt++) {
@@ -45,7 +47,7 @@ async function post(body: URLSearchParams): Promise<string | null> {
       delay = Math.min(delay * 2, 8000)
       continue
     }
-    if (response.status === 404) return null
+    // Includes 404: a missing job is a normal answer, so a 404 means the service itself has moved.
     if (!response.ok) throw new CliError(`APSJobs answered ${response.status} ${response.statusText}`, "REQUEST_FAILED")
     return response.text()
   }
@@ -67,7 +69,6 @@ async function callBoard(method: Method, params: Raw): Promise<unknown> {
       "aura.token": "null",
     }),
   )
-  if (answer === null) return null
   let result: Raw
   try {
     const { actions } = obj(JSON.parse(answer))
@@ -94,6 +95,8 @@ export interface Job {
   category: string | null
   deadline: string | null
   vacancyNumber: string | null
+  /** The board's "Programs and Initiatives", some of which limit who may apply. */
+  initiatives: string | null
 }
 
 export interface JobDetail extends Job {
@@ -113,9 +116,15 @@ function salary(raw: Raw): string | null {
   return [...new Set(amounts)].map((n) => `$${Math.round(n).toLocaleString("en-AU")}`).join(" - ") || null
 }
 
-function webUrl(v: unknown): string | null {
+/** Whether the job is limited to certain applicants, such as current APS employees. */
+export const isRestricted = (job: Job): boolean => /identified|affirmative|employees only/i.test(job.initiatives ?? "")
+
+/** Agencies enter links with or without "https://", and sometimes a mailbox instead. */
+function applyLink(v: unknown): string | null {
+  const entered = typeof v === "string" ? v.trim() : ""
+  if (/^[^\s@/:]+@[^\s@/:]+\.[a-z]+$/i.test(entered)) return `mailto:${entered}`
   try {
-    const url = new URL(String(v))
+    const url = new URL(/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)/i.test(entered) ? `https://${entered}` : entered)
     return url.protocol === "https:" || url.protocol === "http:" ? url.href : null
   } catch {
     return null
@@ -141,21 +150,8 @@ export function parseJob(value: unknown): Job | null {
     category: list(raw.jobCategory),
     deadline: isoDate(raw.jobCloseDate),
     vacancyNumber: text(raw.vacancyNumber),
+    initiatives: list(raw.positionInitiatives),
   }
-}
-
-/** Rich text to plain text, keeping paragraphs and list items on their own lines. */
-export function blockText(html: unknown): string {
-  if (typeof html !== "string") return ""
-  return visibleHtml(html)
-    .replace(/\s+/g, " ")
-    .replace(/<li\b[^>]*>/gi, "\n- ")
-    .replace(/<br\s*\/?>|<\/(p|li|ul|ol|div|h\d)>/gi, "\n")
-    .split("\n")
-    .map(clean)
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
 }
 
 export function parseDetail(value: unknown): JobDetail | null {
@@ -177,7 +173,7 @@ export function parseDetail(value: unknown): JobDetail | null {
     ...job,
     officeArrangement: list(raw.officeArrangement),
     contact: [raw.jobContact, raw.jobContactPhone, raw.jobContactEmail].map(text).filter(Boolean).join(", ") || null,
-    applyUrl: webUrl(raw.applicationURL),
+    applyUrl: applyLink(raw.applicationURL),
     description: description || null,
   })
 }
@@ -198,32 +194,66 @@ export function normalizeId(input: string): string | null {
   return /^a05[A-Za-z0-9]{15}$/.test(id) ? id : null
 }
 
+/**
+ * Outside quotes, turn joining punctuation into spaces: the board finds nothing for
+ * "data-analyst" and drops matches for "policy & research". Vacancy numbers keep their hyphen.
+ */
+export function plainQuery(query: string): string {
+  return query
+    .split(/("[^"]*")/)
+    .map((part) => (part.startsWith('"') ? part : part.replace(/\bVN-\d+|(?<=\w)[-/&](?=\w{2})|\s&\s/gi, (m) => (/^VN/i.test(m) ? m : " "))))
+    .join("")
+    .trim()
+}
+
 export interface SearchQuery {
   query?: string
   state?: string
   category?: string
   levels?: string[]
   page: number
+  jobage?: number
+  limit?: number
 }
 
-export async function searchJobs(q: SearchQuery): Promise<{ total: number; jobs: Job[] }> {
+async function boardPage(q: SearchQuery, offset: number): Promise<{ total: number; rows: unknown[] }> {
   const filter = {
-    searchString: q.query ?? null,
+    searchString: q.query === undefined ? null : plainQuery(q.query),
     state: q.state ? [q.state] : null,
     category: q.category ? [q.category] : null,
     classification: q.levels ?? null,
-    offset: (q.page - 1) * PAGE_SIZE,
+    offset,
     offsetIsLimit: false,
   }
   const { jobListingCount: total, jobListings } = obj(await callBoard("retrieveJobListings", { filter: JSON.stringify(filter) }))
   if (typeof total !== "number" || !Array.isArray(jobListings)) {
     throw new CliError("APSJobs' answer held no job list; its format may have changed", "PARSE_FAILED")
   }
-  const jobs = jobListings.map(parseJob).filter((j) => j !== null)
-  if (jobListings.length > 0 && jobs.length === 0) {
-    throw new CliError("No readable jobs; APSJobs' format may have changed", "PARSE_FAILED")
+  return { total, rows: jobListings }
+}
+
+/** One page of results, and whether more matches exist beyond the ones returned. */
+export async function searchJobs(q: SearchQuery): Promise<{ total: number; jobs: Job[]; hasMore: boolean }> {
+  // The board's own age filter returns nothing for any value, so age is applied here. Results
+  // arrive newest first, so the first job past the cutoff ends the search.
+  const since = q.jobage === undefined ? null : cutoffDate(q.jobage)
+  const limit = Math.min(q.limit ?? PAGE_SIZE, PAGE_SIZE)
+  const start = (q.page - 1) * PAGE_SIZE
+  const jobs: Job[] = []
+  for (let offset = start; ; offset += BOARD_PAGE) {
+    const { total, rows } = await boardPage(q, offset)
+    const parsed = rows.map(parseJob).filter((j) => j !== null)
+    if (rows.length > 0 && parsed.length === 0) {
+      throw new CliError("No readable jobs; APSJobs' format may have changed", "PARSE_FAILED")
+    }
+    const recent = parsed.filter((j) => !since || (j.date !== null && j.date >= since))
+    jobs.push(...recent)
+    const pastCutoff = since !== null && parsed.some((j) => j.date !== null && j.date < since)
+    const ended = pastCutoff || rows.length === 0 || offset + rows.length >= total
+    if (ended || jobs.length >= limit || offset + BOARD_PAGE >= start + PAGE_SIZE) {
+      return { total, jobs: stripInvisible(jobs.slice(0, limit)), hasMore: !ended || jobs.length > limit }
+    }
   }
-  return { total, jobs: stripInvisible(jobs) }
 }
 
 export async function fetchJob(id: string): Promise<JobDetail | null> {
@@ -236,5 +266,7 @@ export async function fetchJob(id: string): Promise<JobDetail | null> {
 
 /** Today's date in Canberra minus N days, as YYYY-MM-DD. */
 export function cutoffDate(days: number, now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(now.getTime() - days * 86400000))
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(now)
+  // Count calendar days, not 24-hour blocks: days are 23 or 25 hours long when daylight saving changes.
+  return new Date(Date.parse(today) - Math.min(days, 36500) * 86400000).toISOString().slice(0, 10)
 }

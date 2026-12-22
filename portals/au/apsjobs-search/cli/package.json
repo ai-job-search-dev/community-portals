@@ -4,6 +4,9 @@
   "description": "CLI for searching Australian Government vacancies on apsjobs.gov.au. No authentication, zero runtime dependencies.",
   "type": "module",
   "main": "src/cli.ts",
+  "bin": {
+    "apsjobs-search": "src/cli.ts"
+  },
   "scripts": {
     "start": "bun run src/cli.ts",
     "test": "bun test --timeout 30000",

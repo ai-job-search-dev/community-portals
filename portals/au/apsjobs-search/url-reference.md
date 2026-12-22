@@ -27,7 +27,11 @@ The site's job page also calls `updatePageViewCount`, which writes. The CLI neve
 | `offsetIsLimit` | boolean | `true` returns the first `offset` rows instead; not used |
 | `daysInPast` | number | Returned 0 jobs for 1, 7, 30 and 365, so not used |
 
-Results came back newest first over the first 90 rows, which is what makes `--jobage` exact.
+The CLI asks for up to three of these 15-row pages per `--page`, one after another, and stops as soon as it
+has enough. `--jobage` is applied to
+those rows by the CLI, ends the search at the first job past the cutoff, and drops undated jobs. That relies
+on the board's newest-first order, which held over the first 90 rows; `meta.hasMore` says when the cutoff was
+not reached within the page.
 
 ## Query syntax check
 
@@ -41,11 +45,19 @@ Totals reported on 2026-12-22:
 | `"analyst data"` | 1 |
 | `data OR analyst` | 251 |
 | `data` / `analyst` | 239 / 28 |
+| `data or analyst` (lower case) | 250 |
+| `data NOT analyst` | 9 |
+| `analy*` | 250 |
+| `data-analyst` | 0 |
+| `policy research` / `policy & research` | 179 / 58 |
+
+Because of the last two rows, the CLI replaces hyphens, slashes and `&` between words with spaces, except
+inside double quotes and in vacancy numbers.
 
 ## Listing fields read
 
 `jobId`, `jobName`, `departmentName`, `jobLocation`, `jobPostedDate`, `jobCloseDate`, `jobClassification`,
-`jobSalaryFrom`, `jobSalaryTo`, `jobType`, `jobStatus`, `jobCategory`, `vacancyNumber`, `officeArrangement`,
+`jobSalaryFrom`, `jobSalaryTo`, `positionInitiatives`, `jobType`, `jobStatus`, `jobCategory`, `vacancyNumber`, `officeArrangement`,
 `jobContact`, `jobContactPhone`, `jobContactEmail`, `applicationURL`, and the rich-text fields
 `jobDescription`, `jobDuties`, `jobEligibilityRequirements`, `jobNotes`. Multiple values are joined with `;`.
 Listings already carry the full text; `search` leaves it out to stay short.
