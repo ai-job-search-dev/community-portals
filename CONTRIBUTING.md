@@ -8,7 +8,7 @@ This repo exists so the community can drive what it needs. [AI Job Search](https
 
 ## What belongs here
 
-**Many employers, not one.** A portal reads a site that serves many employers: a job board, an aggregator, or an applicant tracking system (ATS) such as Greenhouse, Lever or Ashby. One portal per ATS is welcome when it is generic: it takes the company as a parameter, so it works for any company on that ATS (`jobs.ashbyhq.com/<company>`, `<company>.myworkdayjobs.com`). A portal tied to one company is declined, such as one hard-coded to `ats.company.example` or `ats.example/company`.
+**Many employers, not one.** A portal reads a site that serves many employers: a job board, an aggregator, or an applicant tracking system (ATS) such as Greenhouse, Lever or Ashby. One portal per ATS is welcome when it is generic: it takes the company as a parameter, so it works for any company on that ATS (`jobs.ashbyhq.com/<company>`). A portal tied to one company is declined, such as one hard-coded to `ats.company.example` or `ats.example/company`.
 
 ## Layout
 
