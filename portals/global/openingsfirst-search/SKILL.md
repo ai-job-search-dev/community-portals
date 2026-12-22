@@ -3,7 +3,7 @@ name: openingsfirst-search
 version: 1.0.0
 description: Search public job listings that OpeningsFirst (openingsfirst.com) reads from employers' own career pages in the United States and India, by city, role or skill, or one company's open jobs; fetch a posting by ID or URL. Use for jobs at a specific company, jobs straight from company career pages, US or India jobs by city and role (software engineer, data, product, nursing, finance, sales and more), H-1B/OPT job hunts in the US, or fresher and senior roles in India.
 context: fork
-enabled: true  # set to false to keep this portal installed but have /scrape skip it
+enabled: false  # OpeningsFirst's terms forbid bulk-copying its job data - read "Personal use only" below before setting true
 allowed-tools: Bash(bun run .agents/skills/openingsfirst-search/cli/src/cli.ts *)
 ---
 
@@ -93,10 +93,20 @@ Postings close; take a fresh ID from search when necessary.
   and `/job/<id>`, never sends a query string, and refuses any disallowed path in
   code, redirects included.
 - The [terms of service](https://openingsfirst.com/terms) (last updated 15 November
-  2026, checked 05.12.2026) apply to accounts and payments: "By creating an account
-  or paying for OpeningsFirst you agree to these terms." They contain no clause on
-  automated access to, or copying of, the public job pages. Keep volume low: one page per search,
-  one page per detail.
+  2026, checked 22.12.2026) open with "By creating an account or paying for
+  OpeningsFirst you agree to these terms." They restrict copying the job data; see
+  "Personal use only" below.
+
+## Personal use only
+
+OpeningsFirst's terms say: "Don’t use OpeningsFirst to resell, republish or
+bulk-copy job data, or to overload the service." For AI apps they add: "Use is
+unlimited for one person’s own job search within fair-use limits (calls per minute
+and per day, jobs per answer); bulk copying of our job data is not allowed." That
+AI use goes through OpeningsFirst's own paid connector, not this skill. So this
+portal ships with `enabled: false`. Switch it on only for your own job search: keep
+volume low (one page per search, one page per detail), and do not republish, store
+in bulk or resell the results.
 
 `/scrape` discovers this folder automatically. For page shapes and maintenance,
 see [url-reference.md](url-reference.md).
