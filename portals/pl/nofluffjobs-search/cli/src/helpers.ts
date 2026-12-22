@@ -119,8 +119,10 @@ export function stripHtml(html: string): string {
     html
       .replace(/<\s*li[^>]*>/gi, "\n- ")
       .replace(/<\s*(br|\/p|\/li|\/div|\/h[1-6]|\/section)\s*\/?>/gi, "\n")
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/<\/?[^>]+>/g, " "),
+      .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
+      .replace(/<\/?[^>]+>/g, " ")
+      // A browser drops a tag left open at the end, and everything after it.
+      .replace(/<\/?[a-zA-Z][^>]*$/, ""),
   )
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")

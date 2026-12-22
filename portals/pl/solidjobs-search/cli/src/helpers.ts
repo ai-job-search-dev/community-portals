@@ -345,29 +345,30 @@ function numericEntity(cp: number): string {
   return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ""
 }
 
+const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }
+
 export function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
-    .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
+  return text.replace(/&(?:(amp|lt|gt|quot|apos|nbsp)|#(\d+)|#[xX]([0-9a-fA-F]+));/g, (_match, name, dec, hex) => {
+    if (name) return NAMED_ENTITIES[name]!
+    return numericEntity(dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16))
+  })
 }
 
 /** HTML description -> readable text, keeping paragraph and list breaks. */
 export function htmlToText(html: string): string {
   // Markup a browser never renders (script/style/template, comments, hidden
   // elements) must not reach the output as text.
-  const withBreaks = visibleHtml(html)
+  let text = visibleHtml(html)
     .replace(/<\s*br\s*\/?>/gi, "\n")
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<\/(p|li|ul|ol|div|h\d)>/gi, "\n")
-  const text = decodeHtmlEntities(withBreaks.replace(/<\/?[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g, ""))
-  return text
+  let previous: string
+  do {
+    previous = text
+    // Stray "<" and "/" go with the tag they precede, so a pass never rebuilds a tag for the next one.
+    text = text.replace(/<[<\/]*[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g, "")
+  } while (text !== previous)
+  return decodeHtmlEntities(text)
     .split("\n")
     .map((l) => l.replace(/[ \t]+/g, " ").trim())
     .join("\n")
