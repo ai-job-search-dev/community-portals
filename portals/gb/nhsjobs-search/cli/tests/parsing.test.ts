@@ -55,6 +55,11 @@ describe("parseSearchXml", () => {
     expect(c.location).toBe("Leeds; York");
   });
 
+  test("feed text is decoded once, so escaped entities stay literal", () => {
+    const x = "<nhsJobs><vacancyDetails><reference>R-3</reference><title>A &amp;amp; B &amp;lt;b&amp;gt;</title></vacancyDetails></nhsJobs>";
+    expect(parseSearchXml(x).cards[0].title).toBe("A &amp; B &lt;b&gt;");
+  });
+
   test("a vacancy without reference or title is skipped, the rest survive", () => {
     const x = "<nhsJobs><vacancyDetails><title>No ref</title></vacancyDetails>"
       + "<vacancyDetails><reference>OK-1</reference><title>Kept</title></vacancyDetails></nhsJobs>";

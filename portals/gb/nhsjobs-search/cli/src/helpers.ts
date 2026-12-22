@@ -224,8 +224,8 @@ function xmlText(chunk: string, tag: string): string | null {
   if (!m) return null
   const raw = m[1]
   const cdata = raw.match(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/)
-  // Outside CDATA, markup arrives entity-escaped: decode it first so visibleHtml sees the tags.
-  const text = clean(cdata ? cdata[1] : decodeHtmlEntities(raw))
+  // Decode once, before stripping, so entity-escaped markup is stripped too.
+  const text = stripTags(decodeHtmlEntities(cdata ? cdata[1] : raw))
   return text || null
 }
 
