@@ -173,6 +173,7 @@ class SecurityGuardsTest(unittest.TestCase):
             "git": ["zod@github:evil/zod#abc", {}, "evil-zod-abc"],
             "alias": ["evil@4.6.7", "", {}, "sha512-abc=="],
             "no integrity": ["zod@4.6.7", "", {}, ""],
+            "malformed metadata": ["zod@4.6.7", "", "x", "sha512-abc=="],
         }
         for name, entry in cases.items():
             with self.subTest(name):

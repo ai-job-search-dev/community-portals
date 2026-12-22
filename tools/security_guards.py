@@ -272,6 +272,8 @@ def _from_registry(key: str, entry) -> bool:
     """
     if not (isinstance(entry, list) and len(entry) == 4 and isinstance(entry[0], str)):
         return False
+    if not isinstance(entry[2], dict):
+        return False
     match = REGISTRY_PACKAGE.fullmatch(entry[0])
     return bool(
         match
