@@ -316,13 +316,15 @@ export function decodeEntities(text: string): string {
 }
 
 export function stripHtml(html: string): string {
-  return decodeEntities(
-    html
-      .replace(/<\s*li[^>]*>/gi, "- ")
-      .replace(/<\s*(br|\/p|\/li|\/div|\/h[1-6])\s*\/?>/gi, "\n")
-      .replace(/<\/?[^>]+>/g, "")
-      .replace(/[<>]/g, ""),
-  )
+  let text = html
+    .replace(/<\s*li[^>]*>/gi, "- ")
+    .replace(/<\s*(br|\/p|\/li|\/div|\/h[1-6])\s*\/?>/gi, "\n")
+  let previous: string
+  do {
+    previous = text
+    text = text.replace(/<\/?[^>]+>/g, "")
+  } while (text !== previous)
+  return decodeEntities(text.replace(/[<>]/g, ""))
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim()

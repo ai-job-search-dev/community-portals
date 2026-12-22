@@ -211,6 +211,11 @@ class SecurityGuardsTest(unittest.TestCase):
         result = self.run_guard()
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_codeowners_portal_lines_out_of_path_order_fail(self):
+        self.add_portal("se", "platsbanken-search")
+        self.write_codeowners("/portals/se/platsbanken-search/ @bob", "/portals/dk/jobindex-search/ @alice")
+        self.assert_fails("'/portals/dk/jobindex-search/' is out of order")
+
     def test_same_board_in_two_countries_fails(self):
         self.add_portal("se", "jobindex-search")
         self.write_codeowners("/portals/dk/jobindex-search/ @alice", "/portals/se/jobindex-search/ @bob")
