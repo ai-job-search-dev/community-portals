@@ -55,7 +55,7 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
       return 1
     }
     const job = stripInvisible(parseAdvert(html, ref))
-    if (!job.title || job.title === "(untitled)") {
+    if (!job.title.trim() || job.title === "(untitled)") {
       writeError("Advert page has no heading; the page layout may have changed", "PARSE_FAILED")
       return 1
     }
