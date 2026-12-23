@@ -19,8 +19,9 @@ SEARCH FLAGS
   --format <format>      json (default) | table | plain.
   --help, -h             Show help.
 
-One public page per search (no pagination). Jobs appear on public pages 5 days
-after posting; detail returns the full posting from its public job page.
+One public page per search (no pagination). In India jobs appear on public
+pages 5 days after posting, elsewhere the same day; detail returns the full
+posting from its public job page.
 `
 const VALUES = new Set(['country', 'city', 'role', 'company', 'query', 'limit', 'format'])
 const ALIASES: Record<string, string> = { q: 'query', r: 'role', n: 'limit', h: 'help' }
