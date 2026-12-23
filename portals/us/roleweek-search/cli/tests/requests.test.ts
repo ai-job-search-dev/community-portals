@@ -60,7 +60,8 @@ test('an answer over 3 MB is refused while it is being read, and the rest of it 
     const body = new ReadableStream<Uint8Array>({ pull(out) { out.enqueue(piece); if (++sent === 200) out.close() }, cancel() { stopped = true } })
     const refused = await ask({ fetch: async () => new Response(body) }).catch(error => `${error.code}: ${error.message}`)
     expect(refused).toStartWith("BAD_RESPONSE: RoleWeek's answer is larger than 3 MB")
-    expect([sent < 40, stopped]).toEqual([true, true])
+    // piece 31 is the first one past 3 MB; a stream may have one more ready
+    expect([sent >= 31 && sent <= 32, stopped]).toEqual([true, true])
   }
   expect(await searchAnswer({}, { fetch: async () => new Response(good + ' '.repeat(2_900_000)) })).toBe('fine')
 })
