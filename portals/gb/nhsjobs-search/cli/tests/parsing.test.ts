@@ -136,9 +136,11 @@ describe("parseAdvert", () => {
   });
 
   test("a section runs past a nested closing div to the next heading", () => {
-    const j = parseAdvert('<html><h1 id="heading">Porter</h1><div id="job_overview"><div><p>First</p></div><p>Second</p></div><h2>Next</h2></html>', "X-1");
+    const j = parseAdvert('<html><h1 id="heading">Porter</h1><div id="job_overview"><div><p>First</p></div><p>Second</p></div><h2>Next</h2><p>After</p></html>', "X-1");
     expect(j.summary).toContain("First");
     expect(j.summary).toContain("Second");
+    expect(j.summary).not.toContain("Next");
+    expect(j.summary).not.toContain("After");
   });
 
   test("missing sections are null", () => {
