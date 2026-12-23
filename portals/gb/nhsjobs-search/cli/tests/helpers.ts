@@ -33,7 +33,7 @@ export async function runCLI(args: string[], preload = NO_NETWORK): Promise<CLIR
  */
 export async function runWithFixtures(
   args: string[],
-  opts: { status?: number; advertHtml?: string } = {},
+  opts: { status?: number; advertHtml?: string; searchXml?: string } = {},
 ): Promise<{ result: CLIResult; requests: URL[] }> {
   const requests: URL[] = [];
   const server = Bun.serve({
@@ -44,7 +44,7 @@ export async function runWithFixtures(
       requests.push(url);
       if (opts.status) return new Response("", { status: opts.status });
       if (url.pathname === "/api/v1/search_xml") {
-        return new Response(Bun.file(join(FIXTURES, "search.xml")), {
+        return new Response(opts.searchXml ?? Bun.file(join(FIXTURES, "search.xml")), {
           headers: { "Content-Type": "application/xml" },
         });
       }

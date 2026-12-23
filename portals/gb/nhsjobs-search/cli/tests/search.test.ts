@@ -65,6 +65,13 @@ describe("search against the saved feed response", () => {
     expect(plain.stdout).toContain("closes 2026-12-29");
   });
 
+  test("the table shows an ID longer than its column in full", async () => {
+    const id = "ABCDE-2026-PTA-123456789X";
+    const searchXml = `<nhsJobs><vacancyDetails><reference>${id}</reference><title>Porter</title></vacancyDetails><totalResults>1</totalResults></nhsJobs>`;
+    const { result } = await runWithFixtures(["search", "-q", "porter", "--format", "table"], { searchXml });
+    expect(result.stdout).toContain(id);
+  });
+
   test("a failing board reports SEARCH_FAILED on stderr", async () => {
     const { result } = await runWithFixtures(["search", "-q", "admin"], { status: 403 });
     expect(result.exitCode).toBe(1);
@@ -91,6 +98,13 @@ describe("detail against the saved advert page", () => {
     expect(requests[0].pathname).toBe("/candidate/jobadvert/C9201-26-00134");
     expect(result.stdout).toContain("Band: Band 2");
     expect(result.stdout).toContain("Status: OPEN");
+  });
+
+  test("plain output has no blank line where a Details field is missing", async () => {
+    const advertHtml = '<html><body><h1 id="heading">Porter</h1><h3>Band</h3><p>Band 2</p><h3>Working pattern</h3><p>Full time</p></body></html>';
+    const { result } = await runWithFixtures(["detail", "C9201-26-00134", "--format", "plain"], { advertHtml });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("Band: Band 2\nWorking pattern: Full time\n");
   });
 
   test("a 404 reports NOT_FOUND", async () => {

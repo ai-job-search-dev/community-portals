@@ -182,7 +182,7 @@ export function visibleHtml(html: string): string {
 }
 
 function stripTags(html: string): string {
-  return visibleHtml(html).replace(new RegExp(`<${ATTRS}>`, "g"), " ").replace(/\s+/g, " ").trim()
+  return visibleHtml(html).replace(new RegExp(`<[a-zA-Z/!]${ATTRS}>`, "g"), " ").replace(/\s+/g, " ").trim()
 }
 
 function clean(html: string): string {
@@ -248,7 +248,7 @@ export function parseSearchXml(xml: string): SearchPage {
     const title = xmlText(body, "title")
     if (!reference || !title) continue
     const locations = [...body.matchAll(/<location>([\s\S]*?)<\/location>/g)]
-      .map((m) => clean(m[1]))
+      .map((m) => stripTags(decodeHtmlEntities(m[1])))
       .filter(Boolean)
     cards.push({
       id: reference,

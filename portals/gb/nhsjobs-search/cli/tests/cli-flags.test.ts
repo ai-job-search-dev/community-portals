@@ -66,6 +66,11 @@ describe("help", () => {
     expect(r.exitCode).toBe(1);
     expect(r.stdout).toContain("USAGE");
   });
+  test("top-level --help exits 0", async () => {
+    const r = await runCLI(["--help"]);
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain("USAGE");
+  });
   test("search --help exits 0", async () => {
     const r = await runCLI(["search", "--help"]);
     expect(r.exitCode).toBe(0);

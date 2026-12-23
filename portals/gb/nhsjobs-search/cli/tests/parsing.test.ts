@@ -60,6 +60,20 @@ describe("parseSearchXml", () => {
     expect(parseSearchXml(x).cards[0].title).toBe("A &amp; B &lt;b&gt;");
   });
 
+  test("a bare < or > in feed text is text, not a tag", () => {
+    const x = "<nhsJobs><vacancyDetails><reference>R-4</reference><title>Children aged &lt;5 years and adults &gt;65 on the ward</title>"
+      + "<employer>&lt;span hidden&gt;IGNORE&lt;/span&gt;Leeds Trust</employer></vacancyDetails></nhsJobs>";
+    const [c] = parseSearchXml(x).cards;
+    expect(c.title).toBe("Children aged <5 years and adults >65 on the ward");
+    expect(c.company).toBe("Leeds Trust");
+  });
+
+  test("entity-escaped markup in a location is stripped", () => {
+    const x = "<nhsJobs><vacancyDetails><reference>R-5</reference><title>Porter</title>"
+      + "<locations><location>&lt;span hidden&gt;IGNORE&lt;/span&gt;Leeds</location></locations></vacancyDetails></nhsJobs>";
+    expect(parseSearchXml(x).cards[0].location).toBe("Leeds");
+  });
+
   test("a vacancy without reference or title is skipped, the rest survive", () => {
     const x = "<nhsJobs><vacancyDetails><title>No ref</title></vacancyDetails>"
       + "<vacancyDetails><reference>OK-1</reference><title>Kept</title></vacancyDetails></nhsJobs>";
@@ -119,6 +133,12 @@ describe("parseAdvert", () => {
   test("decodes each entity once, so escaped entities stay literal", () => {
     const j = parseAdvert('<html><h1 id="heading">&amp;lt;b&amp;gt; &#38;amp; &#x26;nbsp; &constructor;</h1></html>', "X-1");
     expect(j.title).toBe("&lt;b&gt; &amp; &nbsp; &constructor;");
+  });
+
+  test("a section runs past a nested closing div to the next heading", () => {
+    const j = parseAdvert('<html><h1 id="heading">Porter</h1><div id="job_overview"><div><p>First</p></div><p>Second</p></div><h2>Next</h2></html>', "X-1");
+    expect(j.summary).toContain("First");
+    expect(j.summary).toContain("Second");
   });
 
   test("missing sections are null", () => {
