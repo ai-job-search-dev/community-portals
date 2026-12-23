@@ -57,9 +57,10 @@ function salaryOf(value: unknown): string | null {
 }
 /** The description as it is printed: cut at a word when it is very long, and never without saying so. */
 function described(html: unknown): { description: string | null; descriptionCut: boolean } {
-  const all = stripInvisible(cleanHtml(html))
+  const all = cleanHtml(html)
   if (!all || all.length <= MAX_DESCRIPTION) return { description: all, descriptionCut: false }
-  return { description: all.slice(0, MAX_DESCRIPTION + 1).replace(/\s+\S*$/, ''), descriptionCut: true }
+  // one character more than fits shows whether a word ends there; the second cut is for a text without a blank
+  return { description: all.slice(0, MAX_DESCRIPTION + 1).replace(/\s+\S*$/, '').slice(0, MAX_DESCRIPTION), descriptionCut: true }
 }
 
 /** What a reader sees of the role: the facts above, then the employer's text. Nothing in that text can stand in for a fact. */
@@ -73,7 +74,7 @@ function pageParts(html: string): { head: string; posting: string | null } {
 function pageFacts(head: string): Map<string, string> {
   const facts = new Map<string, string>()
   for (const m of (inside(head, /<dl class="p-facts"[^>]*>/) ?? '').matchAll(/<dt>([\s\S]*?)<\/dt><dd>([\s\S]*?)<\/dd>/g)) {
-    const name = cleanHtml(m[1]), value = cleanHtml(m[2])
+    const name = cleanHtml(m[1]), value = line(cleanHtml(m[2]))
     if (name && value) facts.set(name, value)
   }
   return facts
@@ -106,13 +107,13 @@ function fromPage(html: string, id: string): RoleDetail {
   const title = line(cleanHtml(inside(head, /<h1 class="p-title"[^>]*>/)))
   // the first <span> beside the employer's name is its logo, with the name's first letter in it
   const company = line(cleanHtml(inside(head, /<div class="p-co"[^>]*>/)?.replace(/<span class="logo"[^>]*>[\s\S]*?<\/span>/, ' ')))
-  const text = described(posting)
+  const text = described(posting), years = facts.get('Experience')?.match(/^\d+/)?.[0]
   if (!title || !company || !text.description) throw new CLIError("RoleWeek's page could not be read; its form may have changed", 'BAD_RESPONSE')
   return {
     id, title, company, companySite: null, location: line(cleanHtml(where.replaceAll('</span><span', '</span>, <span'))),
     remote: /<span class="?rem"?>/.test(where), remoteFrom: null,
     date: postedDay(head.match(/<p class="p-time">Posted <time datetime="([^"]+)"/)?.[1]), level: levelOf(facts),
-    yearsOfExperience: Number(facts.get('Experience')?.match(/^\d+/)?.[0]) || null, employmentType: facts.get('Type') ?? null,
+    yearsOfExperience: years === undefined ? null : Number(years), employmentType: facts.get('Type') ?? null,
     salary: facts.get('Salary') ?? null, ...text, note: EMPLOYER_TEXT, url: roleUrl(id),
   }
 }

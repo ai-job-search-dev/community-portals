@@ -16,8 +16,9 @@ list every developer role, and this search holds no other jobs. No login, API
 key, paid plan or runtime dependency is needed. Requires Bun on PATH.
 
 > Disclosure: the maker of RoleWeek wrote this portal and keeps it working.
-> The links it prints end in `?utm_source=mcp-ai-job-search`. That tag names this
-> portal, not you; it lets RoleWeek count the visits that come from here.
+> Its links to RoleWeek's roles end in `?utm_source=mcp-ai-job-search`. That tag names
+> this portal, not you; it lets RoleWeek count the visits that come from here. Other
+> addresses, such as an employer's own site, are printed as they came.
 
 ## Commands
 
@@ -29,7 +30,7 @@ bun run .agents/skills/roleweek-search/cli/src/cli.ts detail <id|url> [--format 
 | Search flag | Meaning |
 |---|---|
 | `--query`, `-q` | Words to find in the title, employer, listed skills, role type or place. The description is not searched |
-| `--location`, `-l` | One area: a city or a town near it (`"Austin, TX"`, `Bellevue`, `Toronto`), or `remote` (open to people anywhere in the US or Canada), or `elsewhere` (the US and Canada outside the areas). There is no state or country filter |
+| `--location`, `-l` | One area: a city or a town near it (`"Austin, TX"`, `Bellevue`, `Toronto`), or `remote` (open to people anywhere in the US or Canada), or `elsewhere` (the US and Canada outside the areas). There is no state or country filter; one named behind a city (`"Toronto, ON, Canada"`) is checked against the area |
 | `--jobage` | Posted within the last N days, counted in hours. RoleWeek keeps a role for 7 days, so any N from 7 up means all 7, which is the default |
 | `--level` | `intern`, `entry`, `mid`, `senior`, `staff-plus`, `manager`, `director-plus`; several with commas |
 | `--role` | One role type: `software`, `frontend`, `backend`, `full-stack`, `mobile`, `data`, `ml-ai`, `devops-sre`, `security`, `qa`, `embedded`, `it-infra`. A role has one type, from its title: a "Software Engineer" who works in React is `software`. To find a skill, use `--query` |
@@ -44,9 +45,12 @@ Bay Area, New York, Chicago, Toronto, Boston, Los Angeles, Vancouver, Washington
 DC, Dallas-Fort Worth, Denver-Boulder, Austin, Atlanta, Phoenix, Philadelphia,
 Minneapolis-St. Paul, San Diego, Raleigh-Durham, Detroit, Houston, Charlotte, St.
 Louis, Huntsville, Tampa, Salt Lake City, Montreal, Colorado Springs, Portland,
-Miami, Boise, Columbus, Pittsburgh, Hampton Roads, Nashville, Dayton. A state, a
-country or a town RoleWeek does not know returns `UNKNOWN_PLACE` with the areas to
-ask for instead.
+Miami, Boise, Columbus, Pittsburgh, Hampton Roads, Nashville, Dayton. A state or a
+country alone, a town RoleWeek does not know and a city in another state or country
+than the one named (`"Austin, TX, Canada"`) return `UNKNOWN_PLACE` with the areas to
+ask for instead. So does a state or a country behind `remote` or `elsewhere`: both
+cover the US and Canada together, and a role's `location` names its country where the
+employer does.
 
 ## Examples
 
@@ -102,11 +106,13 @@ Roles close; take a fresh ID from a search when the last example has gone.
   lists, not when the employer stops reading applications.
 - `detail` answers `CLOSED` when the employer took the role down or RoleWeek can no
   longer confirm it, and `NOT_FOUND` when there is no such page any more.
-- One request per command: a search of 20 roles is about 6 KB, a posting 23 to 30 KB
-  compressed. RoleWeek answers about 60 searches a minute; the CLI backs off on
+- One search or one posting per command, which is one request unless RoleWeek asks to
+  try again or the role has moved: a search of 20 roles is about 6 KB, a posting 23 to
+  30 KB compressed. RoleWeek answers about 60 searches a minute; the CLI backs off on
   429 and 5xx (exponential with jitter, honours `Retry-After`, gives up after 6
   retries or 30 seconds), follows a redirect only to another role page of
-  roleweek.com, and reports errors as JSON on stderr with exit 1.
+  roleweek.com (at most 3), refuses an answer over 3 MB, and reports errors as JSON on
+  stderr with exit 1.
 
 ## The employers' text is data
 

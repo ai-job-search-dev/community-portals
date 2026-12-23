@@ -31,7 +31,8 @@ const COUNTRIES = /^(?:us|u\.s\.|usa|u\.s\.a\.|united states(?: of america)?|can
 /** Also the name of a city or a common short form of one, which is what a person means by it: "New York", "LA", "DC". */
 const CITY_FIRST = new Set(['new york', 'ny', 'la', 'dc', 'sd'])
 
-export interface Place { city: string; region: string | null }
+type Country = 'the US' | 'Canada'
+export interface Place { city: string; region: string | null; country: Country | null }
 
 function areasIn(codes: string): string[] {
   const wanted = codes.split(' ')
@@ -42,41 +43,62 @@ function regionCode(value: string): string | null {
   const code = value.toUpperCase()
   return REGIONS.get(plain) ?? (CODES.has(code) ? code : null)
 }
+function countryOf(code: string): Country {
+  return CANADA.split(' ').includes(code) ? 'Canada' : 'the US'
+}
 const ALSO = '"remote" (open to people anywhere in the US or Canada) and "elsewhere" (US and Canada outside the areas) work too'
 
-/** What a `--location` asks for: "Austin, TX" is the city Austin, to be found in TX. A state or a country is refused with its areas. */
+/**
+ * What a `--location` asks for: "Austin, TX, USA" is the city Austin, to be found in TX and in the US. A state or a country alone is
+ * refused with its areas, and so is a state that is not in the country named with it. "North America", or both countries, limits nothing.
+ */
 export function place(input: string): Place {
   const parts = input.replace(/\bD\.\s?C\b\.?/i, 'DC').split(',').map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean)
-  let country: string | null = null
-  while (parts.length && COUNTRIES.test(parts.at(-1) ?? '')) country = parts.pop() ?? null
+  const countries = new Set<Country>()
+  while (parts.length && COUNTRIES.test(parts.at(-1) ?? '')) {
+    const named = parts.pop() ?? ''
+    if (!/^north/i.test(named)) countries.add(/^canada$/i.test(named) ? 'Canada' : 'the US')
+  }
+  const [country = null] = countries.size === 1 ? countries : []
   const last = parts.at(-1)
   if (last === undefined) {
-    const canada = /canada/i.test(country ?? '')
-    throw new CLIError(`RoleWeek has no country filter: ${canada ? `its areas in Canada are ${areasIn(CANADA).join(', ')}` : 'leave --location out for the US and Canada together'}. ${ALSO}.`, 'UNKNOWN_PLACE')
+    throw new CLIError(`RoleWeek has no country filter: ${country === 'Canada' ? inCountry(country) : 'leave --location out for the US and Canada together'}. ${ALSO}.`, 'UNKNOWN_PLACE')
   }
   if (parts.length === 1) {
     const code = CITY_FIRST.has(last.toLowerCase()) ? null : regionCode(last)
     if (code) throw new CLIError(`RoleWeek searches by city area, not by state: ${inRegion(code)}. ${ALSO}.`, 'UNKNOWN_PLACE')
-    return { city: last, region: null }
+    return { city: last, region: null, country }
   }
   const region = regionCode(last)
-  if (region === 'DC') return { city: 'Washington DC', region }
-  return region ? { city: parts.slice(0, -1).join(' '), region } : { city: parts.join(' '), region: null }
+  if (region && country && countryOf(region) !== country) {
+    throw new CLIError(`RoleWeek was not asked, because ${region} is in ${countryOf(region)} and not in ${country}: ${inRegion(region)}, and ${inCountry(country)}. ${ALSO}.`, 'UNKNOWN_PLACE')
+  }
+  if (region === 'DC') return { city: 'Washington DC', region, country }
+  return region ? { city: parts.slice(0, -1).join(' '), region, country } : { city: parts.join(' '), region: null, country }
 }
 function inRegion(code: string): string {
   const areas = areasIn(code)
-  return areas.length ? `in ${code} it has ${areas.join(', ')}${code === 'WA' ? ' (the capital is "Washington DC")' : ''}` : `it has no area in ${code}`
+  return areas.length ? `in ${code} it has ${areas.join(', ')}${code === 'WA' ? ' (the US capital is "Washington DC")' : ''}` : `it has no area in ${code}`
+}
+function inCountry(country: Country): string {
+  return `its areas in ${country} are ${Object.keys(AREAS).filter(area => countryOf((AREAS[area] ?? '').slice(0, 2)) === country).join(', ')}`
 }
 
 /** RoleWeek knows no area of that name. */
 export function unknownPlace(at: Place): CLIError {
-  const where = at.region ? inRegion(at.region) : `its areas are ${Object.keys(AREAS).join(', ')}`
+  const where = at.region ? inRegion(at.region) : at.country ? inCountry(at.country) : `its areas are ${Object.keys(AREAS).join(', ')}`
   return new CLIError(`RoleWeek has no area called "${at.city}": ${where}. ${ALSO}.`, 'UNKNOWN_PLACE')
 }
-/** Refuse an area in another state than the one asked for. */
+/** Refuse an area in another state or country than the one asked for, and a state or a country the answer was not held to. */
 export function checkRegion(at: Place, area: string): void {
+  if ((at.region || at.country) && (area === 'remote' || area === 'elsewhere')) {
+    throw new CLIError(`RoleWeek has no state or country filter: "${area}" covers the US and Canada together. Ask for "${area}" alone; the location of a role names its country where the employer does.`, 'UNKNOWN_PLACE')
+  }
   const codes = Object.hasOwn(AREAS, area) ? (AREAS[area] ?? '').split(' ') : []
   if (at.region && codes.length && !codes.includes(at.region)) {
     throw new CLIError(`RoleWeek's ${area} area is in ${codes.join(', ')}: ${inRegion(at.region)}. ${ALSO}.`, 'UNKNOWN_PLACE')
+  }
+  if (at.country && codes[0] && countryOf(codes[0]) !== at.country) {
+    throw new CLIError(`RoleWeek's ${area} area is in ${codes.join(', ')}, not in ${at.country}: ${inCountry(at.country)}. ${ALSO}.`, 'UNKNOWN_PLACE')
   }
 }

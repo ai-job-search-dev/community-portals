@@ -30,7 +30,10 @@ const FLAGS = new Map([
   ['detail', new Set(['--format', '--help'])],
 ])
 
-/** Flags and the words between them. A value may start with "-" (`--limit -3`) unless it is itself a flag of this command. */
+/**
+ * Flags and the words between them. A value may start with "-" (`--limit -3`), but a word with "--" is a flag, known here or
+ * not, so `--query --page=2` is a query without its value. `--query=--page` gives such a word as the value.
+ */
 function read(args: string[], known: Set<string>): { flags: Map<string, string>; words: string[] } {
   const flags = new Map<string, string>(), words: string[] = []
   const nameOf = (arg: string) => { const head = arg.replace(/=[\s\S]*$/, ''); return SHORT.get(head) ?? head }
@@ -47,7 +50,7 @@ function read(args: string[], known: Set<string>): { flags: Map<string, string>;
       continue
     }
     const next = args[i + 1]
-    const value = sign >= 0 ? arg.slice(sign + 1) : next !== undefined && !known.has(nameOf(next)) ? args[++i] : undefined
+    const value = sign >= 0 ? arg.slice(sign + 1) : next !== undefined && !/^--[a-z]/i.test(next) && !known.has(nameOf(next)) ? args[++i] : undefined
     if (!value?.trim()) throw new CLIError(`${name} needs a value`, 'MISSING_REQUIRED')
     flags.set(name, value.trim())
   }

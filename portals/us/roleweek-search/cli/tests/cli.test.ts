@@ -18,6 +18,12 @@ test('search prints JSON, a table or plain text', async () => {
   expect((await runCLI('search', '-q', 'zzqx', '--format', 'plain')).stdout).toBe('No results.\n')
 })
 
+test('the JSON says too which lines could not be read and what the site noted', async () => {
+  const [unread, noted] = await Promise.all(['go', 'apple'].map(async words => JSON.parse((await runCLI('search', '-q', words)).stdout).meta))
+  expect([unread.malformed, unread.siteNotes]).toEqual([1, []])
+  expect([noted.malformed, noted.siteNotes]).toEqual([0, ['Example_Co’s terms don’t allow automated reading. See jobs.example.com (https://jobs.example.com/).']])
+})
+
 test('detail prints JSON or plain text', async () => {
   const json = await runCLI('detail', `https://roleweek.com/job/${OPEN}/?utm_source=x`)
   expect(JSON.parse(json.stdout).title).toBe('Senior Backend Engineer [Payments]')
@@ -43,7 +49,8 @@ test('a wrong call is refused with its own code before anything is asked', async
     ['BAD_ARG', ['search', '--limit', '-3']], ['BAD_ARG', ['search', '--limit', '26']], ['BAD_ARG', ['search', '--limit', '2.5']], ['BAD_ARG', ['search', '--jobage', '0']], ['BAD_ARG', ['search', '--jobage', 'week']],
     ['BAD_ARG', ['search', '--level', 'boss']], ['BAD_ARG', ['search', '--level', 'senior,']], ['BAD_ARG', ['search', '--role', 'nurse']], ['BAD_ARG', ['search', '--mode', 'space']], ['BAD_ARG', ['search', '--format', 'xml']],
     ['BAD_ARG', ['detail', OPEN, '--format', 'table']],
-    ['MISSING_REQUIRED', ['search', '--query']], ['MISSING_REQUIRED', ['search', '--query=']], ['MISSING_REQUIRED', ['search', '--query', '--limit', '3']], ['MISSING_REQUIRED', ['detail']], ['MISSING_REQUIRED', ['detail', OPEN, OPEN]],
+    ['MISSING_REQUIRED', ['search', '--query']], ['MISSING_REQUIRED', ['search', '--query=']], ['MISSING_REQUIRED', ['search', '--query', '--limit', '3']],
+    ['MISSING_REQUIRED', ['search', '-q', '-n', '3']], ['MISSING_REQUIRED', ['search', '--query', '--page=2']], ['MISSING_REQUIRED', ['search', '-l', '--page', '2']], ['MISSING_REQUIRED', ['search', '-q', '--city=Austin']], ['MISSING_REQUIRED', ['detail']], ['MISSING_REQUIRED', ['detail', OPEN, OPEN]],
     ['BAD_ID', ['detail', 'https://elsewhere.example/job/1']], ['UNKNOWN_PLACE', ['search', '-l', 'Texas']],
   ]
   expect((await runCLI('search', 'ru\u202est')).stderr).toStartWith('{"error":"Unexpected \\"rust\\": ')
@@ -54,5 +61,5 @@ test('a wrong call is refused with its own code before anything is asked', async
 test('what the site refuses is refused here too, on stderr with exit 1', async () => {
   expect(await refusal('search', '-l', 'Springfield')).toBe('UNKNOWN_PLACE')
   expect(await refusal('detail', 'closed-role-test-motors-seattle-6f708192')).toBe('CLOSED')
-  expect(await refusal('detail', 'gone-role-00000000')).toBe('NOT_FOUND')
+  for (const id of ['gone-role-00000000', 'constructor']) expect(await refusal('detail', id)).toBe('NOT_FOUND')
 })

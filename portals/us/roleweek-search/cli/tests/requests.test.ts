@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { retryAfterMs, searchAnswer, type Deps } from '../src/helpers.js'
+import { retryAfterMs, rolePage, searchAnswer, type Deps } from '../src/helpers.js'
 import { codeOf } from './helpers.js'
 import './site.js'
 
@@ -33,11 +33,14 @@ test('Retry-After is honoured, as seconds or as a date', async () => {
   expect([retryAfterMs(null, 0), retryAfterMs('soon', 0), retryAfterMs('Thu, 01 Jan 1970 00:00:00 GMT', 5000)]).toEqual([0, 0, 0])
 })
 
-test('it gives up after 6 retries, or before it would wait more than 30 seconds', async () => {
+test('it gives up after 6 retries, or before it would wait more than 30 seconds in all', async () => {
   const down = server(Array(20).fill(500))
   expect(await codeOf(() => searchAnswer({}, down.deps))).toBe('RATE_OR_SERVER_ERROR')
   expect(down.waits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(30_000)
-  expect(down.asked()).toBeLessThanOrEqual(7)
+  expect(down.asked()).toBe(7)
+  const slow = server(Array(20).fill(503), { 'Retry-After': '16' })
+  expect(await codeOf(() => searchAnswer({}, slow.deps))).toBe('RATE_OR_SERVER_ERROR')
+  expect([slow.asked(), slow.waits]).toEqual([2, [16_000]])
   const long = server([429], { 'Retry-After': '3600' })
   expect(await codeOf(() => searchAnswer({}, long.deps))).toBe('RATE_OR_SERVER_ERROR')
   expect([long.asked(), long.waits]).toEqual([1, []])
@@ -47,4 +50,23 @@ test('no answer at all is an error of its own, without a retry', async () => {
   let asked = 0
   expect(await codeOf(() => searchAnswer({}, { fetch: async () => { asked++; throw new TypeError('no route') } }))).toBe('REQUEST_FAILED')
   expect(asked).toBe(1)
+})
+
+test('an answer over 3 MB is refused while it is being read, and the rest of it is not fetched', async () => {
+  const piece = new TextEncoder().encode(' '.repeat(100_000))
+  const asks: ((deps: Deps) => Promise<unknown>)[] = [deps => searchAnswer({}, deps), deps => rolePage('a-role', deps)]
+  for (const ask of asks) {
+    let sent = 0, stopped = false
+    const body = new ReadableStream<Uint8Array>({ pull(out) { out.enqueue(piece); if (++sent === 200) out.close() }, cancel() { stopped = true } })
+    const refused = await ask({ fetch: async () => new Response(body) }).catch(error => `${error.code}: ${error.message}`)
+    expect(refused).toStartWith("BAD_RESPONSE: RoleWeek's answer is larger than 3 MB")
+    expect([sent < 40, stopped]).toEqual([true, true])
+  }
+  expect(await searchAnswer({}, { fetch: async () => new Response(good + ' '.repeat(2_900_000)) })).toBe('fine')
+})
+
+test('a letter that arrives in two pieces stays one letter', async () => {
+  const bytes = new TextEncoder().encode(good.replace('fine', 'Montréal – 3 roles'))
+  const body = new ReadableStream<Uint8Array>({ start(out) { for (const byte of bytes) out.enqueue(Uint8Array.of(byte)); out.close() } })
+  expect(await searchAnswer({}, { fetch: async () => new Response(body) })).toBe('Montréal – 3 roles')
 })

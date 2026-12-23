@@ -11,8 +11,8 @@ Checked against the live site on December 23, 2026. The CLI can ask two addresse
 ## Search
 
 JSON-RPC 2.0 over HTTP. No session, sign-in or key; the only headers are
-`Content-Type`, `Accept` and `User-Agent`. `src` names this portal, and the links in the
-answer carry the same word as `utm_source`.
+`Content-Type`, `Accept` and `User-Agent`. `src` names this portal, and the answer's links
+to roleweek.com carry the same word as `utm_source`.
 
 ```json
 {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search_jobs", "arguments": {
@@ -23,11 +23,11 @@ answer carry the same word as `utm_source`.
 | Argument | Flag | Values |
 |---|---|---|
 | `query` | `--query` | Up to 200 characters; every word must match |
-| `metro` | `--location` | An area, a town in one, `remote` or `elsewhere`. The CLI sends `Austin` for `Austin, TX` and checks the state against the area that answered |
+| `metro` | `--location` | An area, a town in one, `remote` or `elsewhere`. The CLI sends `Austin` for `Austin, TX, USA` and checks the state and the country against the area that answered |
 | `role_family` | `--role` | The 12 role types of `SKILL.md` |
 | `seniority` | `--level` | A list of the 7 levels |
 | `work_mode` | `--mode` | `remote`, `hybrid`, `onsite` |
-| `posted_within_days` | `--jobage` | 1 to 7 |
+| `posted_within_days` | `--jobage` | 1 to 7. The flag takes any whole number from 1; the CLI sends 7 for a larger one, which is all RoleWeek keeps |
 | `limit` | `--limit` | 1 to 25; there is no page or offset argument |
 
 The answer is `result.content[0].text`, one text in Markdown:

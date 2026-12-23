@@ -15,11 +15,11 @@ export async function site(input: string | URL | Request, init: RequestInit = {}
   requests.push({ url, init })
   if (url === 'https://roleweek.com/api/mcp?src=mcp-ai-job-search' && init.method === 'POST') {
     const asked = JSON.parse(String(init.body)).params.arguments
-    return new Response(fixture(asked.metro === 'Springfield' ? 'unknown-place.json' : asked.query === 'zzqx' ? 'none.json' : 'search.json'))
+    return new Response(fixture(asked.metro === 'Springfield' ? 'unknown-place.json' : asked.query === 'zzqx' ? 'none.json' : asked.query === 'apple' ? 'noted.json' : 'search.json'))
   }
   const id = url.match(/^https:\/\/roleweek\.com\/job\/([a-z0-9-]+)\/$/)?.[1]
   if (id === undefined || init.method !== 'GET') throw new Error(`A test asked for ${url}`)
-  const page = PAGES[id]
+  const page = Object.hasOwn(PAGES, id) ? PAGES[id] : undefined
   return page ? new Response(fixture(page)) : new Response('<h1>Not here</h1>', { status: 404 })
 }
 globalThis.fetch = site as typeof fetch

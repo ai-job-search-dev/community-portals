@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test'
 import { parseAnswer, render, search } from '../src/commands/search.js'
-import { place } from '../src/places.js'
+import { place, type Place } from '../src/places.js'
 import { codeOf } from './helpers.js'
 import { requests, site } from './site.js'
 
@@ -65,13 +65,12 @@ test('nothing found is an empty list; an answer in another form is an error', as
   }
 })
 
-test('a list that was cut, a line that could not be read and a note of the site are said in every format', async () => {
+test('a list that was cut, a line that could not be read and a note of the site are said below the roles', async () => {
   const cut = await search({ query: 'go' }, { fetch })
   for (const format of ['table', 'plain'] as const) {
     expect(render(cut, format)).toEndWith('\n\n4 of 1,204 matching roles shown; narrow the search to see others.\n\nLines of the answer that could not be read: 1.')
   }
-  const noted = await search({ query: 'apple' }, say('**0 roles** on RoleWeek: matching "apple", posted in the last 7 days. Try: drop or shorten the query.\n\n'
-    + '**Note:** Example\\_Co’s terms don’t allow automated reading. See [jobs.example.com](https://jobs.example.com/).\n\nWindow: roles posted Dec 15–22, 2026.'))
+  const noted = await search({ query: 'apple' }, { fetch })
   const said = 'Example_Co’s terms don’t allow automated reading. See jobs.example.com (https://jobs.example.com/).'
   expect(noted.meta.siteNotes).toEqual([said])
   expect(render(noted, 'plain')).toBe(`No results.\n\nRoleWeek notes: ${said}`)
@@ -89,10 +88,30 @@ test('more days than RoleWeek lists mean all 7', async () => {
 })
 
 test('a place with its state is asked for by its city', () => {
-  const asked = { 'Austin, TX': ['Austin', 'TX'], 'austin, texas, usa': ['austin', 'TX'], 'Toronto, Ontario, Canada': ['Toronto', 'ON'], 'Montréal, Québec': ['Montréal', 'QC'],
+  const asked = { 'Austin, TX': ['Austin', 'TX'], 'austin, texas, usa': ['austin', 'TX', 'the US'], 'Toronto, ON, Canada': ['Toronto', 'ON', 'Canada'], 'Toronto, Ontario, North America': ['Toronto', 'ON'], 'Montréal, Québec': ['Montréal', 'QC'],
     'Washington, DC': ['Washington DC', 'DC'], 'Washington, D.C.': ['Washington DC', 'DC'], 'Washington D.C.': ['Washington DC', null], 'New York, NY': ['New York', 'NY'], 'New York': ['New York', null], LA: ['LA', null], 'Dallas, Fort Worth': ['Dallas Fort Worth', null],
-    'Bellevue, United States': ['Bellevue', null], remote: ['remote', null] }
-  for (const [input, [city, region]] of Object.entries(asked)) expect(place(input)).toEqual({ city: city ?? '', region: region ?? null })
+    'Bellevue, United States': ['Bellevue', null, 'the US'], 'Vancouver, Canada': ['Vancouver', null, 'Canada'], 'Toronto, USA, Canada': ['Toronto', null], remote: ['remote', null] }
+  for (const [input, [city, region, country]] of Object.entries(asked)) expect(place(input)).toEqual({ city, region, country: country ?? null } as Place)
+})
+
+test('a country is held against the state and the area, never dropped', async () => {
+  const from = (area: string) => say(`**1 role** on RoleWeek: ${area}, posted in the last 7 days. Data updated Dec 23, 2026, 03:42 UTC.\n${row('A', 'posted Dec 22')}`)
+  const refused = (location: string, area: string) => search({ location }, from(area)).then(() => 'found', error => `${error.code}: ${error.message}`)
+  for (const [location, area] of [['Austin, TX, USA', 'the Austin area'], ['Austin, USA', 'the Austin area'], ['Toronto, ON, Canada', 'the Toronto area'], ['Toronto, Canada', 'the Toronto area'],
+    ['Toronto, North America', 'the Toronto area'], ['Calgary, AB, Canada', 'the Calgary area'], ['remote', 'remote (US/Canada)'], ['elsewhere', 'elsewhere in the US and Canada']] as const) {
+    expect([location, await refused(location, area)]).toEqual([location, 'found'])
+  }
+  const areas = 'its areas in Canada are Toronto, Vancouver, Montreal. "remote"'
+  expect(await refused('Austin, Canada', 'the Austin area')).toStartWith(`UNKNOWN_PLACE: RoleWeek's Austin area is in TX, not in Canada: ${areas}`)
+  expect(await refused('Vancouver, USA', 'the Vancouver area')).toStartWith("UNKNOWN_PLACE: RoleWeek's Vancouver area is in BC, not in the US: its areas in the US are Seattle, San Francisco Bay Area, New York, Chicago, Boston, ")
+  expect(await refused('remote, Canada', 'remote (US/Canada)')).toStartWith('UNKNOWN_PLACE: RoleWeek has no state or country filter: "remote" covers the US and Canada together')
+  expect(await refused('Elsewhere, TX', 'elsewhere in the US and Canada')).toStartWith('UNKNOWN_PLACE: RoleWeek has no state or country filter: "elsewhere" covers the US and Canada together')
+  const asked = async (location: string) => { try { await search({ location }, { fetch }) } catch (error) { return (error as Error).message } }
+  expect(await asked('Austin, TX, Canada')).toStartWith(`RoleWeek was not asked, because TX is in the US and not in Canada: in TX it has Dallas-Fort Worth, Austin, Houston, and ${areas}`)
+  expect(await asked('Toronto, Ontario, United States')).toStartWith('RoleWeek was not asked, because ON is in Canada and not in the US: in ON it has Toronto, and its areas in the US are Seattle, ')
+  expect(await asked('Washington, DC, Canada')).toStartWith('RoleWeek was not asked, because DC is in the US and not in Canada')
+  expect(requests).toHaveLength(0)
+  expect(await asked('Springfield, Canada')).toStartWith(`RoleWeek has no area called "Springfield": ${areas}`)
 })
 
 test('a state, a country, an unknown town and a town in another state are refused with the areas to ask for', async () => {
@@ -102,7 +121,7 @@ test('a state, a country, an unknown town and a town in another state are refuse
   }
   expect(await refused('Texas')).toStartWith('UNKNOWN_PLACE: RoleWeek searches by city area, not by state: in TX it has Dallas-Fort Worth, Austin, Houston.')
   expect(await refused('NV')).toContain('it has no area in NV')
-  expect(await refused('Washington')).toContain('in WA it has Seattle, Portland (the capital is "Washington DC")')
+  expect(await refused('Washington')).toContain('in WA it has Seattle, Portland (the US capital is "Washington DC")')
   expect(await refused('Canada')).toContain('its areas in Canada are Toronto, Vancouver, Montreal')
   expect(await refused('United States')).toContain('leave --location out')
   expect(requests).toHaveLength(0)
@@ -110,6 +129,12 @@ test('a state, a country, an unknown town and a town in another state are refuse
   expect(await refused('Springfield')).toContain('its areas are Seattle, San Francisco Bay Area,')
   expect(await refused('Seattle, OR')).toContain("RoleWeek's Seattle area is in WA: in OR it has Portland")
   expect(await refused('Seattle, WA')).toBe('found')
+})
+
+test('a title or an employer of invisible characters alone is a line that could not be read', async () => {
+  const lines = [row('\u200b', 'posted Dec 22'), row('\u2060 \u{e0041}', 'posted Dec 22'), row('No employer', 'posted Dec 22').replace('Example', '\u200b'), row('A role', 'posted Dec 22')]
+  const { meta, results } = await search({}, say(`**4 roles** on RoleWeek: posted in the last 7 days. Data updated Dec 23, 2026, 03:42 UTC.\n${lines.join('\n')}`))
+  expect([results.map(r => r.title), meta.malformed]).toEqual([['A role'], 3])
 })
 
 test('invisible characters never leave a search, in any format', async () => {

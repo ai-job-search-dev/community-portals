@@ -24,8 +24,9 @@ export type RecordData = Record<string, unknown>
 export function object(value: unknown): RecordData {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as RecordData : {}
 }
+/** What a reader can see of a text, without the blanks around it; null when that is nothing. */
 export function text(value: unknown): string | null {
-  return typeof value === 'string' ? value.trim() || null : null
+  return typeof value === 'string' ? stripInvisible(value).trim() || null : null
 }
 /** A text for one line of output: no line of it can pass for a line of this CLI. */
 export function line(value: unknown): string | null {
@@ -49,12 +50,26 @@ export interface Deps {
 const MAX_RETRIES = 6
 const MAX_WAIT_MS = 30_000
 const TIMEOUT_MS = 20_000
+/** The most one answer may hold, unpacked. A role's page has about 120 KB, a search under 10 KB. */
+const MAX_BYTES = 3_000_000
 
 export function retryAfterMs(value: string | null, now: number): number {
   if (!value) return 0
   if (/^\d+$/.test(value.trim())) return Number(value) * 1000
   const at = Date.parse(value)
   return Number.isFinite(at) ? Math.max(0, at - now) : 0
+}
+
+/** The body of an answer, read piece by piece: past MAX_BYTES it is refused and the rest is not fetched. */
+async function bodyOf(answer: Response): Promise<string> {
+  const letters = new TextDecoder()
+  let body = '', size = 0
+  for await (const piece of answer.body ?? []) {
+    size += piece.byteLength
+    if (size > MAX_BYTES) throw new CLIError(`RoleWeek's answer is larger than ${MAX_BYTES / 1_000_000} MB, far more than a search or a role's page holds, so it was not read to its end`, 'BAD_RESPONSE')
+    body += letters.decode(piece, { stream: true })
+  }
+  return body + letters.decode()
 }
 
 /**
@@ -75,8 +90,9 @@ async function send(path: string, init: { method: string; accept: string; body?:
         method: init.method, headers, body: init.body, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),
       })
       status = answer.status
-      body = await answer.text()
+      body = await bodyOf(answer)
     } catch (error) {
+      if (error instanceof CLIError) throw error
       throw new CLIError(`RoleWeek could not be reached: ${error instanceof Error ? error.message : String(error)}`, 'REQUEST_FAILED')
     }
     if (status !== 429 && status < 500) return { status, location: answer.headers.get('Location'), body }
@@ -263,11 +279,13 @@ export function visibleHtml(html: string): string {
   return kept + src.slice(from)
 }
 
-/** HTML to readable text: what a reader sees, one line per paragraph, list item or table row, entities decoded once. */
+/**
+ * HTML to readable text: what a reader sees, one line per paragraph, list item or table row, entities decoded once, and
+ * no line break but "\n". Invisible characters go last: a form feed taken out of `<p\fhidden>` would make a tag that shows.
+ */
 export function cleanHtml(value: unknown): string | null {
-  const html = text(value)
-  if (!html) return null
-  const lines = visibleHtml(html)
+  if (typeof value !== 'string') return null
+  const lines = visibleHtml(value)
     .replace(/[\r\n\t]+/g, ' ')
     .replace(/<\/(?:p|div)\s*>\s*(?=<\/li\s*>)/gi, ' ')
     .replace(new RegExp(`<li\\b${ATTRS}>(?:\\s*<(?:p|div)\\b${ATTRS}>)?`, 'gi'), '\n• ')
@@ -276,7 +294,7 @@ export function cleanHtml(value: unknown): string | null {
     .replace(/<\/t[dh]\s*>/gi, ' ')
   const bare = without(lines, ANY_TAG)
   const unfinished = bare.search(/<\/?[a-zA-Z]/)
-  return decodeEntities(unfinished < 0 ? bare : bare.slice(0, unfinished))
+  return stripInvisible(decodeEntities(unfinished < 0 ? bare : bare.slice(0, unfinished))).replace(/\r\n?|[\u2028\u2029]/g, '\n')
     .replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim() || null
 }
 
