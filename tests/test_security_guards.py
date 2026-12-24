@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "tools" / "security_guards.py"
+ZOD = ["zod@4.6.7", "", {}, "sha512-abc=="]
 CLI = "Bash(bun run .agents/skills/jobindex-search/cli/src/cli.ts *)"
 
 
@@ -17,6 +18,7 @@ class SecurityGuardsTest(unittest.TestCase):
         self.portal = self.root / "portals" / "dk" / "jobindex-search"
         (self.portal / "cli").mkdir(parents=True)
         self.write_manifest({"name": "jobindex-search", "scripts": {"test": "bun test"}})
+        self.write_lockfile({"zod": ZOD, "image-q/@types/node": ["@types/node@16.9.1", "", {}, "sha512-abc=="]})
         self.write_skill(f"allowed-tools: {CLI}", "Run the CLI.")
         self.write_codeowners("/portals/dk/jobindex-search/ @alice")
 
@@ -31,6 +33,10 @@ class SecurityGuardsTest(unittest.TestCase):
 
     def write_manifest(self, data):
         (self.portal / "cli" / "package.json").write_text(json.dumps(data))
+
+    def write_lockfile(self, packages, **extra):
+        data = {"lockfileVersion": 2, "configVersion": 1, "workspaces": {}, "packages": packages, **extra}
+        (self.portal / "cli" / "bun.lock").write_text(json.dumps(data, indent=2).replace("\n  }", ",\n  }"))
 
     def write_skill(self, grant, body):
         (self.portal / "SKILL.md").write_text(
@@ -155,6 +161,46 @@ class SecurityGuardsTest(unittest.TestCase):
     def test_bunfig_fails(self):
         (self.portal / "cli" / "bunfig.toml").write_text("[install]\n")
         self.assert_fails("bunfig.toml beside a portal manifest is forbidden")
+
+    def test_missing_lockfile_fails(self):
+        (self.portal / "cli" / "bun.lock").unlink()
+        self.assert_fails("bun.lock: missing")
+
+    def test_lockfile_package_from_elsewhere_fails(self):
+        cases = {
+            "registry url": ["zod@4.6.7", "https://evil.example/zod.tgz", {}, "sha512-abc=="],
+            "tarball": ["zod@https://evil.example/zod.tgz", {}, "sha512-abc=="],
+            "git": ["zod@github:evil/zod#abc", {}, "evil-zod-abc"],
+            "alias": ["evil@4.6.7", "", {}, "sha512-abc=="],
+            "no integrity": ["zod@4.6.7", "", {}, ""],
+            "malformed metadata": ["zod@4.6.7", "", "x", "sha512-abc=="],
+        }
+        for name, entry in cases.items():
+            with self.subTest(name):
+                self.write_lockfile({"zod": entry})
+                self.assert_fails("'zod' is not a plain npm registry version")
+
+    def test_scoped_package_swapped_for_its_unscoped_namesake_fails(self):
+        for key in ("@bunli/utils", "zod/@bunli/utils"):
+            with self.subTest(key):
+                self.write_lockfile({key: ["utils@0.3.1", "", {}, "sha512-abc=="]})
+                self.assert_fails(f"{key!r} is not a plain npm registry version")
+
+    def test_escaped_lockfile_url_fails(self):
+        self.write_lockfile({"zod": ["zod@4.6.7", "URL", {}, "sha512-abc=="]})
+        lockfile = self.portal / "cli" / "bun.lock"
+        lockfile.write_text(lockfile.read_text().replace("URL", r"\u0068ttps://evil.example/zod.tgz"))
+        self.assert_fails("'zod' is not a plain npm registry version")
+
+    def test_lockfile_with_unreviewed_key_fails(self):
+        self.write_lockfile({"zod": ZOD}, trustedDependencies=["zod"])
+        self.assert_fails("trustedDependencies")
+
+    def test_unparseable_lockfile_fails(self):
+        for text in ("{", "[]", '{"packages": []}'):
+            with self.subTest(text):
+                (self.portal / "cli" / "bun.lock").write_text(text)
+                self.assert_fails("not a bun.lock")
 
     def test_portal_without_codeowners_line_fails(self):
         self.add_portal("se", "platsbanken-search")

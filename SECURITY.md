@@ -17,6 +17,7 @@ Every portal here is code that fork users install into `.agents/skills/` and run
 | Portal skill `allowed-tools` (`portals/<country>/<board>-search/SKILL.md`) | Exactly that portal's own `cli/src/cli.ts` and nothing else | Invoking turn | Checked by path, so a skill that grants another portal's CLI, or a glob, fails CI |
 | Hooks (skill frontmatter `hooks`, !`command` lines) | None. A hook runs with no prompt the moment its event fires, which is the vector the Shai-Hulud worm used in August 2026. A !`command` line in a skill runs when it loads, the same way. | - | Any of them fails CI |
 | Portal CLI manifests (`portals/**/package.json`) | No lifecycle scripts (`preinstall`, `postinstall`, ...), no `trustedDependencies`, no `workspaces` (whose packages bring their own scripts) and no `bunfig.toml` or `.npmrc` beside the manifest (either can point every dependency at another registry), so `bun install` runs no code from a source the repo did not review | - | Fails CI |
+| Portal lockfiles (`portals/**/bun.lock`) | One per manifest, listing only npm registry versions: no URLs, git repos or aliases. Whether each listed package is a real dependency is left to review | - | Fails CI |
 
 ### What this does not do
 

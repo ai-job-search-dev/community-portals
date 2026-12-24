@@ -26,4 +26,5 @@
 
 ## Verification
 <!-- What you ran in the portal's cli/ folder: bun install, bun run typecheck, bun test.
+     Commit the bun.lock that bun install writes.
      Tests stay network-free. -->

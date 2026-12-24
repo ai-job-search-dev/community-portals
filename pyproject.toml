@@ -1,0 +1,11 @@
+[project]
+name = "community-portals"
+version = "0"
+description = "Community-owned job portal skills for AI Job Search"
+requires-python = ">=3.12"
+
+[dependency-groups]
+mascot = ["pillow==13.0.0"]
+
+[tool.uv]
+package = false
