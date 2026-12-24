@@ -224,6 +224,10 @@ describe("htmlToText", () => {
     expect(htmlToText("salary </ month<br>second<br>third")).toBe("salary second\nthird")
   })
 
+  test("a custom element named like li or br is not a list item or a line break", () => {
+    expect(htmlToText("<p>a<li-item>b</li-item><br-block>c</p-x>d</p>")).toBe("abcd")
+  })
+
   test("keeps a < that does not start markup", () => {
     expect(htmlToText("<p>Experience <5 years, 3 < 4</p>")).toBe("Experience <5 years, 3 < 4")
   })

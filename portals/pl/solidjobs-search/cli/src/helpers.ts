@@ -177,7 +177,7 @@ export function htmlToText(html: string): string {
   // elements) must not reach the output as text.
   const text = visibleHtml(html).replace(
     /<(?:\/?[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>|(?:[!?]|\/(?!$))[^>]*(?:>|$))/g,
-    (tag) => (/^<li\b/i.test(tag) ? "\n- " : /^<(?:br|\/(?:p|li|ul|ol|div|h\d))\b/i.test(tag) ? "\n" : ""),
+    (tag) => (/^<li[\s/>]/i.test(tag) ? "\n- " : /^<(?:br|\/(?:p|li|ul|ol|div|h\d))[\s/>]/i.test(tag) ? "\n" : ""),
   )
   return decodeHtmlEntities(text)
     .split("\n")
