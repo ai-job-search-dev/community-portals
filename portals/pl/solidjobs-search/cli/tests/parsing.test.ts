@@ -218,6 +218,12 @@ describe("htmlToText", () => {
     expect(htmlToText("a </ b")).toBe("a")
   })
 
+  test("a stray <?, <! or </ ends at the next >, even one a line break would use", () => {
+    expect(htmlToText("<ul><li>Knowledge of <?php</li><li>MySQL</li><li>Docker</li></ul>")).toBe("- Knowledge of\n- MySQL\n- Docker")
+    expect(htmlToText("a <! b<br>Real text")).toBe("a Real text")
+    expect(htmlToText("salary </ month<br>second<br>third")).toBe("salary second\nthird")
+  })
+
   test("keeps a < that does not start markup", () => {
     expect(htmlToText("<p>Experience <5 years, 3 < 4</p>")).toBe("Experience <5 years, 3 < 4")
   })
