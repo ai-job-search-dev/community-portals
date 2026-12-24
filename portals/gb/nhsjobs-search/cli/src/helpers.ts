@@ -182,7 +182,7 @@ export function visibleHtml(html: string): string {
 }
 
 function stripTags(html: string): string {
-  return visibleHtml(html).replace(new RegExp(`<[a-zA-Z/!]${ATTRS}>`, "g"), " ").replace(/\s+/g, " ").trim()
+  return visibleHtml(html).replace(new RegExp(`<[a-zA-Z/!?]${ATTRS}>`, "g"), " ").replace(/\s+/g, " ").trim()
 }
 
 function clean(html: string): string {
