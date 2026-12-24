@@ -179,7 +179,7 @@ export function htmlToText(html: string): string {
     .replace(/<\s*br\s*\/?>/gi, "\n")
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<\/(p|li|ul|ol|div|h\d)>/gi, "\n")
-  return decodeHtmlEntities(withBreaks.replace(/<\/?[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g, ""))
+  return decodeHtmlEntities(withBreaks.replace(/<(?:\/?[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>|[!?/][^>]*(?:>|$))/g, ""))
     .split("\n")
     .map((l) => l.replace(/[ \t]+/g, " ").trim())
     .join("\n")
