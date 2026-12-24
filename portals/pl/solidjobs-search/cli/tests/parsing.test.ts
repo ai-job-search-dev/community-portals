@@ -214,6 +214,8 @@ describe("htmlToText", () => {
 
   test("drops a </ that does not start an end tag, up to the first >", () => {
     expect(htmlToText("</<a>a>")).toBe("a>")
+    expect(htmlToText("a </")).toBe("a </")
+    expect(htmlToText("a </ b")).toBe("a")
   })
 
   test("keeps a < that does not start markup", () => {
