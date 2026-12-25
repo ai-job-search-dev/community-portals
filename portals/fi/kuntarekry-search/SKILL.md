@@ -61,6 +61,11 @@ Hämeenlinna). An unknown name fails with `BAD_ARG` and lists close matches,
 or every valid value for the small vocabularies, so a typo never silently
 widens the search.
 
+Filters only find jobs the employer tagged, and some large employers leave tags
+out, so a filtered search can miss jobs without any sign of it (see
+**Untagged jobs** under Notes). When coverage matters, also run a keyword search
+without the filter.
+
 ### Detail
 
 ```bash
@@ -80,6 +85,8 @@ when the posting asks for applications by email).
 ```bash
 # Internships in the capital region, newest first
 bun run .agents/skills/kuntarekry-search/cli/src/cli.ts search --type internship -l Helsinki,Espoo,Vantaa --format table
+# Broader keyword check: also finds untagged internships, but can return other jobs
+bun run .agents/skills/kuntarekry-search/cli/src/cli.ts search -q harjoittelija -l Uusimaa --format table
 
 # Finance and analytics roles anywhere, posted in the last week
 bun run .agents/skills/kuntarekry-search/cli/src/cli.ts search -q talous --jobage 7 --format plain
@@ -125,6 +132,13 @@ lists), `region`, `date` (posted, ISO), `deadline` (ISO), `employmentType`,
   48 jobs per page, so `--limit` is capped at 48. It answers pages 1-999 only;
   `/sivu1000/` and up redirect to its HTML site. Under the default newest-first
   order `nextPage` is `null` once `--jobage` reaches older jobs.
+- **Untagged jobs.** Checked 24.12.2026: `-l Vantaa` returned 28 jobs, and none
+  of them with `--employment`, `--hours` or `--type internship`. It also missed
+  15 of the 41 City of Vantaa jobs, which carry only the region (`location` is
+  `Uusimaa`); `-l Uusimaa` and `-q vantaa` find those. In Helsinki `--hours`
+  matched 12 of 142 jobs, while `--employment` matched 137. For internships, add
+  `-q harjoittelija`: 3 of the 13 results for `korkeakouluharjoittelija` were
+  not under `--type internship`.
 - **Languages.** Postings are in the language the employer wrote: mostly
   Finnish, some Swedish (`Helsingfors stad`, `Grankulla stad`), a few English.
   Search in the posting's language (`harjoittelija`, `praktikant`).
