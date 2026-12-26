@@ -7,14 +7,15 @@ const endpoint = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/434584
 const cliPath = join(import.meta.dir, "../src/cli.ts");
 const fixture = Bun.file(join(import.meta.dir, "fixtures/detail-orbis-excerpt.html"));
 
-async function detail(format: "json" | "plain") {
+async function detail(format: "json" | "plain", html?: string) {
   const requests: string[] = [];
+  const body = html ?? await fixture.text();
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch(request) {
       requests.push(new URL(request.url).pathname);
-      return new Response(fixture, { headers: { "Content-Type": "text/html" } });
+      return new Response(body, { headers: { "Content-Type": "text/html" } });
     },
   });
   const dir = mkdtempSync(join(tmpdir(), "linkedin-description-"));
@@ -71,4 +72,16 @@ test("description formatting retains the captured posting's other fields and tex
   expect(job.isActive).toBe(false);
   expect(job.description).toContain("Designing and building agentic & multi-agent systems");
   expect(job.description).toContain("Developing high-performance APIs that power AI agents at scale");
+});
+
+test("detail plain output prints the employer-published pay range when present", async () => {
+  const html = `
+    <h1 class="topcard__title">Data Engineer</h1>
+    <div class="compensation__salary-range">
+      <h3 class="compensation__heading">Base pay range</h3>
+      <div class="salary compensation__salary">$75,000.00/yr - $125,000.00/yr</div>
+    </div>
+    <div class="show-more-less-html__markup">We are hiring.</div>`;
+  const output = await detail("plain", html);
+  expect(output).toContain("Pay: $75,000.00/yr - $125,000.00/yr (base pay range published by the employer)");
 });
