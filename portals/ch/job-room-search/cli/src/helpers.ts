@@ -129,26 +129,63 @@ export function stripHighlight(text: string | null | undefined): string | null {
   return decodeHtmlEntities(text.replace(/<\/?em>/gi, ""))
 }
 
-// Copied verbatim from portals/global/linkedin-search/cli/src/helpers.ts
-// (db82b72), so the six portals that strip hidden text share one definition.
+// Adapted from portals/global/linkedin-search/cli/src/helpers.ts (db82b72).
+// The character class deliberately diverges: that definition also strips the
+// zero-width joiners and the variation selectors, which are load-bearing in
+// emoji sequences and in several scripts, so a name or a description could
+// come out visibly altered. Here they are kept.
 /**
  * Characters a reader of the posting never sees but a model reading this
  * output does: C0/C1 controls other than tab, newline and carriage return, the
- * soft hyphen, bidi marks/embeddings/overrides/isolates, zero-width characters
- * and invisible operators, the BOM, variation selectors, and Unicode tag
- * characters (U+E0000-E007F), which can spell out a whole hidden instruction.
+ * soft hyphen, bidi marks/embeddings/overrides/isolates, the zero-width space,
+ * the invisible operators, the BOM, and Unicode tag characters
+ * (U+E0000-E007F), which can spell out a whole hidden instruction.
+ * Not stripped, because they change what a reader sees: the zero-width
+ * joiner and non-joiner (U+200C/U+200D) and the variation selectors
+ * (U+FE00-FE0F, U+E0100-E01EF).
  * Listing text is third-party data, and these arrive raw in a portal's JSON or
  * markup as easily as through a numeric entity.
  */
 const INVISIBLE_CHARS =
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­؜᠎​-‏‪-‮⁠-⁯︀-️﻿\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­؜᠎​‎‏‪-‮⁠-⁯﻿\u{E0000}-\u{E007F}]/gu
 
 /** Strip INVISIBLE_CHARS from every string in a result, recursively: the CLI's output boundary. */
 export function stripInvisible<T>(value: T): T {
   if (typeof value === "string") return value.replace(INVISIBLE_CHARS, "") as T
   if (Array.isArray(value)) return value.map(stripInvisible) as T
   if (value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, stripInvisible(v)])) as T
+    // Keys are sanitised too: one carrying hidden characters reaches a model
+    // reading --format json exactly as a value would.
+    //
+    // Cleaning a key can make it collide with another: {"ti\u200Btle", "title"}
+    // both clean to "title", and Object.fromEntries would keep the last silently,
+    // dropping a real field. A listing that contains such a pair is far more
+    // likely to be an attempt to shadow a field than a coincidence, so the
+    // colliding entry keeps its original key instead: nothing is lost, and the
+    // anomaly stays visible in the output rather than being quietly resolved.
+    //
+    // Collisions are detected through a Map and a Set, never through `in` or a
+    // plain-object lookup: those consult the prototype chain, so "toString"
+    // would read as already present and a key like "to\u200BString" would be
+    // kept in its dirty form -- the sanitisation bypassed by the very check
+    // meant to protect it. Object.fromEntries defines own properties, so an
+    // own "__proto__" key survives as data rather than invoking the setter.
+    const entries = Object.entries(value)
+    const originalKeys = new Set(entries.map(([k]) => k))
+    const cleanedCounts = new Map<string, number>()
+    const cleaned = entries.map(([k, v]) => {
+      const cleanKey = stripInvisible(k)
+      cleanedCounts.set(cleanKey, (cleanedCounts.get(cleanKey) ?? 0) + 1)
+      return [k, cleanKey, stripInvisible(v)] as const
+    })
+    return Object.fromEntries(
+      cleaned.map(([originalKey, cleanKey, cleanValue]) => {
+        const collides =
+          (cleanedCounts.get(cleanKey) ?? 0) > 1 ||
+          (cleanKey !== originalKey && originalKeys.has(cleanKey))
+        return [collides ? originalKey : cleanKey, cleanValue]
+      }),
+    ) as T
   }
   return value
 }
@@ -172,9 +209,21 @@ export interface JobSummary {
   externalUrl: string | null
   languageIsoCode: string | null
   // The job registration requirement (Stellenmeldepflicht), as the API reports
-  // it. An anonymous client only ever sees these ads after the exclusivity
-  // window has closed, so reportingObligationEndDate reads as "this was an
-  // obligation posting and its RAV-only window ended on this date".
+  // it. Every obligation ad in the probed sample had an end date already in the
+  // past (15 of 15, 12 November 2026), so in practice these reach an anonymous
+  // client only after the RAV-only window has closed -- but that is what the
+  // sample showed, not something the endpoint guarantees.
+  //
+  // reportingObligationEndDate marks the end of that window. It is not a
+  // first-published date, and neither is onlineSince: onlineSince comes from
+  // createdTime, when the ad entered the registry, which for an obligation ad
+  // precedes public visibility by the length of the window and so overstates
+  // how long the ad has been publicly visible.
+  //
+  // For public age: on an obligation ad whose end date is present and in the
+  // past, measure from reportingObligationEndDate; on any other ad, measure
+  // from onlineSince. If the flag is set but the end date is absent or still in
+  // the future, public age is unverified -- do not fall back to onlineSince.
   reportingObligation: boolean | null
   reportingObligationEndDate: string | null
 }
