@@ -102,6 +102,11 @@ describe("parseSearchPage", () => {
     expect(cards.map((c) => c.id)).toEqual(["900004"]);
   });
 
+  test("decodes entities once and keeps unknown names literal", () => {
+    const [c] = parseSearchPage(searchPage([card({ id: "900007", title: "&amp;lt;b&amp;gt; &#38;amp; &constructor;" })], []));
+    expect(c.title).toBe("&lt;b&gt; &amp; &constructor;");
+  });
+
   test("a missing company or location is null, never a neighbour's value", () => {
     const cards = parseSearchPage(searchPage([card({ id: "900005", title: "Dev" })], []));
     expect(cards[0].company).toBeNull();

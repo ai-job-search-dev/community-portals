@@ -125,3 +125,7 @@ test("detail CLI cleans a hostile description in the saved career page", async (
   expect(job.description).toContain("Visible after a quoted noscript.");
   expect(job.description).toContain("Visible after a spaced close tag.");
 });
+
+test("htmlToText decodes entities once and keeps unknown names literal", () => {
+  expect(htmlToText("<p>&amp;lt;b&amp;gt; &#38;amp; &constructor;</p>")).toBe("&lt;b&gt; &amp; &constructor;");
+});

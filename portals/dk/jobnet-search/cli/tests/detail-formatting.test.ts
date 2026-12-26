@@ -130,7 +130,7 @@ describe("prepareDetail deadline sentinel", () => {
 });
 
 describe("stripHtml", () => {
-  test("decodes &amp; last so double-escaped text stays literal", () => {
+  test("decodes entities in one pass so double-escaped text stays literal", () => {
     expect(stripHtml("<p>&amp;lt;b&amp;gt;</p>")).toBe("&lt;b&gt;");
   });
 });
