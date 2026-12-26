@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "id": "1;a",
+      "state": "SUCCESS",
+      "returnValue": {
+        "returnValue": {
+          "agencyEmploymentAct": "PS Act 1999",
+          "agencyInformationURL": "https://www.agriculture.gov.au",
+          "applicationURL": "https://www.agriculture.gov.au/about/jobs/apply",
+          "departmentName": "Department of Agriculture, Fisheries and Forestry",
+          "departmentURL": "https://www.agriculture.gov.au",
+          "futureLocationSuburb": "Canberra",
+          "futureVacancyNull": "false",
+          "intentionToCreateMerit": "true",
+          "jobCategory": "Policy",
+          "jobClassification": "Executive Level 2",
+          "jobCloseDate": "2027-01-24",
+          "jobContact": "Example Person",
+          "jobContactPhone": "02 5550 0000",
+          "jobDescription": "<p><strong>About us</strong></p><p>Grants &amp; policy work.</p><p hidden>HIDDEN ONE</p><p style=\"display:none\">HIDDEN TWO</p><!-- HIDDEN THREE -->",
+          "jobDuties": "<ul><li>Lead a team.</li><li>Advise the Minister.</li></ul>",
+          "jobEligibilityRequirements": "<p>Shortened for tests.</p>",
+          "jobId": "a05OY00000SNk5FYAT",
+          "jobLocation": "Canberra ACT",
+          "jobName": "Director",
+          "jobNotes": "<p>Shortened for tests.</p>",
+          "jobPostedDate": "2026-12-17",
+          "jobSalaryFrom": 151938,
+          "jobSalaryTo": 176530,
+          "jobStatus": "Ongoing",
+          "jobType": "Full-Time",
+          "meritAllStates": "false",
+          "meritListing": true,
+          "officeArrangement": "Flexible",
+          "officeArrangementDetails": "<p>Shortened for tests.</p>",
+          "positionInitiatives": "RecruitAbility;VetPaths",
+          "positionNumber": "2026/3819",
+          "positionReference": "Several Positions",
+          "recordType": "Live_Vacancy_Notice",
+          "status": "Live",
+          "vacancyNumber": "VN-0775466"
+        },
+        "cacheable": false
+      },
+      "error": []
+    },
+    {
+      "state": "warning",
+      "id": "COOSE",
+      "coos": "This page has changes since the last refresh. To get the latest updates, save your work and finish your conversations before refreshing the page."
+    }
+  ]
+}
