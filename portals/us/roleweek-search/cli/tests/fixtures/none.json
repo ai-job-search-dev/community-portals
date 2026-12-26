@@ -1,0 +1,13 @@
+{
+ "jsonrpc": "2.0",
+ "id": 1,
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "**0 roles** on RoleWeek: matching \"zzqx\", posted in the last 7 days. Try: drop or shorten the query.\n\nWindow: roles posted Dec 15–22, 2026 (the last 7 days before the data was updated). Data updated Dec 23, 2026, 03:42 UTC. Browse: https://roleweek.com/?utm_source=mcp-ai-job-search&q=zzqx"
+   }
+  ],
+  "isError": false
+ }
+}

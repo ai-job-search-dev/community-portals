@@ -1,0 +1,13 @@
+{
+ "jsonrpc": "2.0",
+ "id": 1,
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "**1,204 roles** on RoleWeek: the Seattle area, matching \"go\", posted in the last 7 days. Showing 5, best match first. Data updated Dec 23, 2026, 03:42 UTC.\n\n1. [Senior Backend Engineer \\[Payments\\]](https://roleweek.com/job/senior-backend-engineer-payments-example-robotics-seattle-1a2b3c4d/?utm_source=mcp-ai-job-search) · **Example Robotics** · Bellevue, WA / Seattle, WA · Hybrid · Senior · $150K–$190K/yr · posted Dec 22 (3h ago) · No account needed\n2. [Go Developer, Platform \\| Tools](https://roleweek.com/job/go-developer-platform-tools-sample-cloud-remote-2b3c4d5e/?utm_source=mcp-ai-job-search) · **Sample Cloud & Sons** · Remote (United States) / Remote (Canada) · Mid level · From $120K/yr · posted Dec 21 (1d ago)\n3. [C++ \\_Embedded\\_ Engineer](https://roleweek.com/job/c-embedded-engineer-test-motors-remote-3c4d5e6f/?utm_source=mcp-ai-job-search) · **Test Motors** · Remote · posted Dec 20 (2d ago)\n4. [Developer Intern](https://roleweek.com/job/developer-intern-beispiel-labs-toronto-4d5e6f70/?utm_source=mcp-ai-job-search) · **Beispiel\\*Labs** · Toronto, ON · On-site · Intern · CA$28–CA$34/hr · posted Dec 16 (6d ago)\n5. [A line without an employer](https://roleweek.com/job/a-line-without-an-employer-5e6f7081/?utm_source=mcp-ai-job-search) · Seattle, WA · posted Dec 19 (3d ago)\n\nBrowse on RoleWeek: https://roleweek.com/jobs/seattle/?utm_source=mcp-ai-job-search\nWindow: roles posted Dec 15–22, 2026 (the last 7 days before the data was updated).\n\nEach link opens the role on RoleWeek, which links to the original posting on the employer's site."
+   }
+  ],
+  "isError": false
+ }
+}
