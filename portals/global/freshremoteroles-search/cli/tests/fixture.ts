@@ -19,6 +19,8 @@ globalThis.fetch = (async (input: unknown) => {
       return new Response(
         "User-agent: *\nDisallow: /*?\nDisallow: /search\nAllow: /api/v1/jobs?\nAllow: /api/v1/jobs/",
       )
+    case base:
+      return Response.json({ snapshot, page: 1, jobs: [job], next: null })
     case base + "?country=DE":
       return Response.json({ snapshot, page: 1, jobs: [{ ...job, title: "Recruiter", technologies: [] }], next })
     case root + next:

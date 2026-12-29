@@ -24,7 +24,7 @@ Query syntax: local case-insensitive substring matching requires all whitespace-
 - `--location` / `-l` takes a two-letter hiring country code. Includes applicable regional and worldwide roles.
 - `--jobage` takes positive days since first publication on FreshRemoteRoles.
 - `--limit` sets page size from 1 to 100, default 20. `--page` starts at 1. Keep the same limit between pages.
-- `--format` defaults to JSON.
+- `--format json|table|plain` defaults to `json`.
 
 ## Detail
 

@@ -111,25 +111,31 @@ export function card(value: unknown) {
       typeof row.published_at === "string" &&
       Number.isFinite(Date.parse(row.published_at)) &&
       typeof row.url === "string" &&
-      row.url.startsWith(origin + "/jobs/") &&
-      /^\/jobs\/[a-z0-9-]+$/.test(new URL(row.url).pathname),
+      row.url.startsWith(origin + "/jobs/"),
     "Invalid listing.",
   )
   const oneLine = (s: string) => clean(s).replace(/\s+/g, " ").trim()
+  const url = new URL(row.url)
+  check(/^\/jobs\/[a-z0-9-]+$/.test(url.pathname), "Invalid listing URL.")
+  const title = oneLine(row.title)
+  check(title, "Empty listing title.")
   let salary: string | null = null
   if (row.salary != null) {
     check(typeof row.salary === "object" && "label" in row.salary && typeof row.salary.label === "string", "Invalid salary.")
     salary = oneLine(row.salary.label)
   }
   const technologies = row.technologies ?? []
-  check(Array.isArray(technologies), "Invalid technologies.")
+  check(
+    Array.isArray(technologies) && technologies.every((item) => typeof item?.label === "string"),
+    "Invalid technologies.",
+  )
   return {
     id: row.id,
-    title: oneLine(row.title),
+    title,
     company: oneLine(row.company),
     location: typeof row.location === "string" ? oneLine(row.location) : null,
     date: oneLine(row.published_at),
-    url: clean(row.url),
+    url: url.href,
     salary,
     technologies: technologies.map((t: { label: string }) => oneLine(t.label)),
   }

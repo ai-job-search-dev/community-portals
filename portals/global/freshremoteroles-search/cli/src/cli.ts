@@ -12,10 +12,8 @@ function number(value: string | undefined, flag: string) {
   return Number(value)
 }
 
-async function main([command, ...args]: string[]) {
-  if (command === "--help" || command === "-h") return usage
-  check(command === "search" || command === "detail", usage, "BAD_ARGUMENT")
-  const { values, positionals, tokens } = parseArgs({
+function parseOptions(args: string[]) {
+  return parseArgs({
     args,
     allowPositionals: true,
     tokens: true,
@@ -29,6 +27,18 @@ async function main([command, ...args]: string[]) {
       help: { type: "boolean", short: "h" },
     },
   })
+}
+
+async function main([command, ...args]: string[]) {
+  if (command === "--help" || command === "-h") return usage
+  check(command === "search" || command === "detail", usage, "BAD_ARGUMENT")
+  let parsed
+  try {
+    parsed = parseOptions(args)
+  } catch (error) {
+    throw new PortalError("BAD_ARGUMENT", error instanceof Error ? error.message : usage)
+  }
+  const { values, positionals, tokens } = parsed
   if (values.help) return usage
   const options = tokens.filter((token) => token.kind === "option")
   check(new Set(options.map((option) => option.name)).size === options.length, "Duplicate flag.", "BAD_ARGUMENT")
