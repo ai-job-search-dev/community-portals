@@ -175,16 +175,10 @@ export function decodeHtmlEntities(text: string): string {
 export function htmlToText(html: string): string {
   // Markup a browser never renders (script/style/template, comments, hidden
   // elements) must not reach the output as text.
-  let text = visibleHtml(html)
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "\n- ")
-    .replace(/<\/(p|li|ul|ol|div|h\d)>/gi, "\n")
-  let previous: string
-  do {
-    previous = text
-    // Stray "<" and "/" go with the tag they precede, so a pass never rebuilds a tag for the next one.
-    text = text.replace(/<[<\/]*[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g, "")
-  } while (text !== previous)
+  const text = visibleHtml(html).replace(
+    /<(?:\/?[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>|(?:[!?]|\/(?!$))[^>]*(?:>|$))/g,
+    (tag) => (/^<li[\s/>]/i.test(tag) ? "\n- " : /^<(?:br|\/(?:p|li|ul|ol|div|h\d))[\s/>]/i.test(tag) ? "\n" : ""),
+  )
   return decodeHtmlEntities(text)
     .split("\n")
     .map((l) => l.replace(/[ \t]+/g, " ").trim())

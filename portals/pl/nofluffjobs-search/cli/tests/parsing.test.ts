@@ -63,6 +63,12 @@ describe("text extraction", () => {
     expect(stripHtml("<p>ok</p><!-- secret > hidden")).toBe("ok")
   })
 
+  test("stripHtml ends a comment where a browser does", () => {
+    expect(stripHtml("<p>a</p><!--><p>Real text</p>")).toBe("a\nReal text")
+    expect(stripHtml("<p>a</p><!---><p>Real text</p>")).toBe("a\nReal text")
+    expect(stripHtml("<p>a</p><!-- hidden --!><p>Real text</p>")).toBe("a\nReal text")
+  })
+
   test("decodeEntities collapses non-breaking spaces", () => {
     expect(decodeEntities("1&nbsp;100")).toBe("1 100")
   })
