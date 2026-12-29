@@ -18,7 +18,10 @@ Checks:
    registry swap. A bun.lock must sit beside the manifest, because
    `bun install --frozen-lockfile` passes silently without one, and every
    package in it must be a plain npm registry version. Catches a lockfile that
-   swaps a package for a URL, a git repo or another package.
+   swaps a package for a URL, a git repo or another package. Every dependency
+   in the manifest must be x.y.z or ^x.y.z, and the locked version must fit
+   it: older bun installs a mismatch without a warning. The manifest may carry
+   no overrides or resolutions, which can swap a package too.
 2. Skill frontmatter — a portals/<country>/<portal>/SKILL.md may grant in
    `allowed-tools` exactly its own CLI, as installed into a fork at
    .agents/skills/<portal>/, and nothing else. Claude Code pre-approves these
@@ -54,6 +57,8 @@ FORBIDDEN_SCRIPTS = {
     "preinstall", "install", "postinstall", "preprepare", "prepare", "postprepare", "prepack",
 }
 INSTALL_CONFIG_FILES = ("bunfig.toml", ".npmrc")
+DEPENDENCY_SECTIONS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+VERSION = re.compile(r"(?:(?:0|[1-9][0-9]*)\.){2}(?:0|[1-9][0-9]*)")
 LOCKFILE_KEYS = {"lockfileVersion", "configVersion", "workspaces", "packages"}
 # bun.lock is JSON plus trailing commas.
 TRAILING_COMMA = re.compile(r",(?=\s*[}\]])")
@@ -253,6 +258,12 @@ def check_package_manifests() -> None:
                 f"{relpath}: workspaces is forbidden - each workspace package brings its own "
                 "lifecycle scripts, which this check never reads, into `bun install`."
             )
+        for key in ("overrides", "resolutions"):
+            if key in data:
+                errors.append(
+                    f"{relpath}: {key} is forbidden - it can swap any package for a URL, a git repo "
+                    "or another package."
+                )
         for name in INSTALL_CONFIG_FILES:
             config = manifest.parent / name
             if config.exists():
@@ -281,6 +292,59 @@ def _from_registry(key: str, entry) -> bool:
         and entry[1] == ""
         and str(entry[3]).startswith("sha512-")
     )
+
+
+def _fits(spec: str, version: str) -> bool:
+    """Whether a version satisfies `x.y.z` or `^x.y.z`, which allows no change left of the first non-zero number."""
+    if not VERSION.fullmatch(version):
+        return False
+    want = [int(n) for n in spec.removeprefix("^").split(".")]
+    have = [int(n) for n in version.split(".")]
+    if not spec.startswith("^"):
+        return have == want
+    fixed = next((i for i, n in enumerate(want) if n), 2) + 1
+    return have[:fixed] == want[:fixed] and have >= want
+
+
+def _check_locked_versions(manifest: Path, packages: dict) -> None:
+    relpath = manifest.relative_to(ROOT)
+    lockfile = relpath.parent / "bun.lock"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    peers = data.get("peerDependenciesMeta")
+    peers = peers if isinstance(peers, dict) else {}
+    optional_peers = {
+        name for name, meta in peers.items() if isinstance(meta, dict) and meta.get("optional") is True
+    }
+    for section in DEPENDENCY_SECTIONS:
+        dependencies = data.get(section, {})
+        if not isinstance(dependencies, dict):
+            errors.append(f"{relpath}: {section} must be an object")
+            continue
+        for name, spec in dependencies.items():
+            if not (isinstance(spec, str) and VERSION.fullmatch(spec.removeprefix("^"))):
+                errors.append(
+                    f"{relpath}: {section} has {name!r} at {spec!r}, neither x.y.z nor ^x.y.z, "
+                    "the two forms this guard can check against bun.lock."
+                )
+            elif name not in packages:
+                if section != "peerDependencies" or name not in optional_peers:
+                    errors.append(
+                        f"{lockfile}: {name!r} is not locked. Run `bun install` in {relpath.parent} "
+                        "and commit the bun.lock it writes."
+                    )
+            elif _from_registry(name, packages[name]):
+                version = packages[name][0].rpartition("@")[2]
+                if not _fits(spec, version):
+                    errors.append(
+                        f"{lockfile}: {name!r} is locked at {version}, which does not fit {spec!r} in "
+                        f"package.json. Run `bun install` in {relpath.parent} and commit the bun.lock "
+                        "it writes."
+                    )
 
 
 def check_lockfiles() -> None:
@@ -312,6 +376,7 @@ def check_lockfiles() -> None:
                     "A URL, git repo or alias, a dependency's own alias included, makes "
                     "`bun install` fetch something other than the package it names."
                 )
+        _check_locked_versions(manifest, data["packages"])
 
 
 def check_codeowners() -> None:

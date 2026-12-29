@@ -152,6 +152,8 @@ class SecurityGuardsTest(unittest.TestCase):
             "postprepare": {"scripts": {"postprepare": "x"}},
             "trustedDependencies": {"trustedDependencies": ["x"]},
             "workspaces": {"workspaces": ["x"]},
+            "overrides": {"overrides": {"zod": "https://evil.example/zod.tgz"}},
+            "resolutions": {"resolutions": {"zod": "https://evil.example/zod.tgz"}},
         }
         for needle, manifest in cases.items():
             with self.subTest(needle):
@@ -179,6 +181,57 @@ class SecurityGuardsTest(unittest.TestCase):
             with self.subTest(name):
                 self.write_lockfile({"zod": entry})
                 self.assert_fails("'zod' is not a plain npm registry version")
+
+    def test_locked_version_must_fit_the_manifest(self):
+        cases = [
+            ("4.6.7", "4.6.7", True),
+            ("4.6.7", "4.6.8", False),
+            ("^4.6.7", "4.6.7", True),
+            ("^4.6.7", "4.10.0", True),
+            ("^4.6.7", "3.25.76", False),
+            ("^4.6.7", "4.6.6", False),
+            ("^4.6.7", "5.0.0", False),
+            ("^4.6.7", "4.7.0-beta.1", False),
+            ("^0.6.1", "0.6.2", True),
+            ("^0.6.1", "0.7.0", False),
+            ("^0.0.3", "0.0.4", False),
+        ]
+        for spec, version, fits in cases:
+            with self.subTest(spec=spec, version=version):
+                self.write_manifest({"dependencies": {"zod": spec}})
+                self.write_lockfile({"zod": [f"zod@{version}", "", {}, "sha512-abc=="]})
+                if fits:
+                    result = self.run_guard()
+                    self.assertEqual(result.returncode, 0, result.stdout)
+                else:
+                    self.assert_fails(f"'zod' is locked at {version}")
+
+    def test_dependency_missing_from_lockfile_fails(self):
+        for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+            with self.subTest(section):
+                self.write_manifest({section: {"left-pad": "1.3.0"}})
+                self.assert_fails("'left-pad' is not locked")
+
+    def test_only_an_optional_peer_may_be_unlocked(self):
+        cases = [({"optional": True}, 0), ({"optional": True, "note": "x"}, 0), ({"optional": 1}, 1), ({}, 1), (True, 1)]
+        for meta, returncode in cases:
+            with self.subTest(meta):
+                self.write_manifest(
+                    {"peerDependencies": {"left-pad": "1.3.0"}, "peerDependenciesMeta": {"left-pad": meta}}
+                )
+                result = self.run_guard()
+                self.assertEqual(result.returncode, returncode, result.stdout)
+                self.assertEqual("'left-pad' is not locked" in result.stdout, returncode == 1)
+
+    def test_dependency_in_another_form_fails(self):
+        for spec in ("https://evil.example/zod.tgz", "github:evil/zod", "npm:evil@4.6.7", "latest", "~4.6.7", ">=4", "4", "", 4):
+            with self.subTest(spec):
+                self.write_manifest({"dependencies": {"zod": spec}})
+                self.assert_fails("neither x.y.z nor ^x.y.z")
+
+    def test_malformed_dependency_section_fails(self):
+        self.write_manifest({"dependencies": ["zod"]})
+        self.assert_fails("dependencies must be an object")
 
     def test_scoped_package_swapped_for_its_unscoped_namesake_fails(self):
         for key in ("@bunli/utils", "zod/@bunli/utils"):
