@@ -115,7 +115,9 @@ unchanged and the API parses it:
   description. It applies per alternative, so repeat it on each one:
   `-q "title:staff engineer OR title:principal engineer"`. It only counts at the start
   of an alternative; `title:` in the middle is searched as text. Quotes work inside it:
-  `-q 'title:"staff engineer"'` matches the phrase.
+  `-q 'title:"engineer frontend"'` requires both words in the title. It can match
+  `Engineer III (Frontend)` or `Frontend Engineer`, even though the words are
+  separated or reversed.
 
 Facet flags, `--jobage`, `--page` and `--limit` apply to the combined result: every
 alternative is filtered the same way, and a job matching several alternatives
