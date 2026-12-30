@@ -9,6 +9,23 @@ QUERY_SYNTAX_LINE = re.compile(r"^Query syntax:[ \t]*\S", re.MULTILINE)
 
 
 class PortalSkillTests(unittest.TestCase):
+    def test_every_portal_declares_scrape_search_fields(self):
+        # Pinned from ai-job-search's .claude/skills/job-scraper/SKILL.md,
+        # Step 2. This checks declarations, not values in a live response.
+        fields = ("title", "company", "location", "date", "url")
+        portals = sorted(ROOT.glob("portals/*/*-search/cli"))
+        self.assertTrue(portals, "no portal CLIs found")
+        for cli in portals:
+            with self.subTest(portal=cli.parent.name):
+                sources = [cli / "src/commands/search.ts", cli / "src/helpers.ts"]
+                code = "\n".join(path.read_text(encoding="utf-8") for path in sources if path.is_file())
+                # A function argument like "url: string," is not an output key.
+                missing = [
+                    key for key in fields
+                    if not re.search(rf"^\s*{key}\s*(?:,|:(?![ \t]*string,))", code, re.MULTILINE)
+                ]
+                self.assertEqual([], missing, f"{cli.parent.name} missing search fields: {missing}")
+
     def test_every_portal_skill_states_its_query_syntax(self):
         skills = sorted(ROOT.glob("portals/*/*-search/SKILL.md"))
         self.assertTrue(skills, "no portal skills found")

@@ -20,6 +20,17 @@ function buildBody(opts: SearchOpts): Record<string, unknown> {
   return body
 }
 
+// Keep the registry fields as well as the shared /scrape names. The registry
+// creation time (onlineSince) can precede publication.
+export function searchResult(card: JobSummary) {
+  return {
+    ...card,
+    location: [card.city, card.cantonCode].filter(Boolean).join(", ") || null,
+    date: card.publicationStart,
+    url: `https://www.job-room.ch/job-search/${encodeURIComponent(card.id)}`,
+  }
+}
+
 function renderTable(cards: JobSummary[]): string {
   if (cards.length === 0) return "No results."
   const rows = cards.map((c) => {
@@ -84,7 +95,7 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
         JSON.stringify(
           {
             meta: { count: cards.length, page: opts.page, size: opts.size, totalCount: totalCount ? Number(totalCount) : null },
-            results: cards,
+            results: cards.map(searchResult),
           },
           null,
           2,
