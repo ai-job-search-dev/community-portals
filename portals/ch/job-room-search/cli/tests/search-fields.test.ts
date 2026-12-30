@@ -28,3 +28,8 @@ test("missing location and publication date stay unknown", () => {
   expect(result.date).toBeNull();
   expect(result.onlineSince).toBe("2026-10-02");
 });
+
+test("an empty publication date stays unknown", () => {
+  const summary = toSummary({ id: "123", publication: { startDate: "" } });
+  expect(searchResult(summary).date).toBeNull();
+});

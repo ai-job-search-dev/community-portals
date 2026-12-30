@@ -26,7 +26,7 @@ export function searchResult(card: JobSummary) {
   return {
     ...card,
     location: [card.city, card.cantonCode].filter(Boolean).join(", ") || null,
-    date: card.publicationStart,
+    date: card.publicationStart || null,
     url: `https://www.job-room.ch/job-search/${encodeURIComponent(card.id)}`,
   }
 }
