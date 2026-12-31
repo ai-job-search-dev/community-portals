@@ -1,6 +1,6 @@
 ---
 name: openingsfirst-search
-version: 1.0.1
+version: 1.0.0
 description: Search public job listings that OpeningsFirst (openingsfirst.com) reads from employers' own career pages in the United States and India, by city, role or skill, or one company's open jobs; fetch a posting by ID or URL. Use for jobs at a specific company, jobs straight from company career pages, US or India jobs by city and role (software engineer, data, product, nursing, finance, sales and more), H-1B/OPT job hunts in the US, or fresher and senior roles in India.
 context: fork
 enabled: false  # OpeningsFirst's terms forbid bulk-copying its job data - read "Personal use only" below before setting true
@@ -69,11 +69,18 @@ Postings close; take a fresh ID from search when necessary.
 - **One page per search, no pagination.** A list page shows its newest ~50 public
   jobs; `meta.total` is the site's count for that page's whole category, before
   `--query` and the output cap. Narrow with `--city`/`--role` rather than paging.
-- **What is public depends on the reader's country** (changed 20.12.2026). Outside
-  India, a job's page is public with its full description from the day it is
-  posted, and its direct apply link is for OpeningsFirst members. In India, a
-  job's page opens 5 days after posting, with the apply link; until then this
-  skill does not see it.
+- **OpeningsFirst says that what is public depends on where you run the CLI,
+  not on `--country`.** OpeningsFirst also says that this rule changed on
+  20.12.2026. Outside India (checked from Denmark on 25.12.2026, with
+  `--country us` and `--country in`), a job's page is public with its full
+  description from the day it is posted. Its direct apply link is for
+  OpeningsFirst members. The job page says "Your first apply link is free." To
+  apply without a membership, find the job on the employer's own site
+  (`companySite`, when present). In India (checked by OpeningsFirst from India on
+  01.01.2027), a job is listed and its full page opens 5 days after posting, with
+  the apply link. Before then its page answers HTTP 200 with a short notice and
+  no `JobPosting` data, so `detail` reports `NOT_FOUND`. The terms page shows
+  each reader the rule for their own country.
 - `detail` reads the public job page's `JobPosting` JSON-LD: full description,
   `company`, `companySite`, `location`, `date`, `employmentType`,
   `experienceMonths`, `salary` (when stated), `url`. `url` is the OpeningsFirst job
