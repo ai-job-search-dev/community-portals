@@ -36,7 +36,7 @@ Every PR is read before it merges. A new portal must fit [What belongs here](#wh
 4. **robots.txt and terms respected.** Document what the site allows and what the skill stays off, quoting the current terms with their date. Paths `robots.txt` disallows are never requested. The one exception is a board's own documented API, called with a key the board issued to the user (not one found in the site's frontend). If that API's terms permit the use, they apply instead of `robots.txt`. If they forbid it or don't say, `robots.txt` applies. This exception needs written permission only when the site asks for it. Boards whose terms restrict automated access ship `enabled: false` (see 3); boards that technically block it stay on the WebSearch fallback rather than getting a workaround.
 5. **Search only.** Portals read postings. Nothing here fills in or submits applications.
 
-Run what CI runs, in the portal's `cli/` folder: `bun install`, `bun run typecheck`, `bun test`. Commit the `bun.lock` that `bun install` writes, and rerun it after changing `package.json`; CI fails without a matching one. Tests stay network-free; CI makes no live portal requests, on purpose.
+Run what CI runs, in the portal's `cli/` folder: `bun install`, `bun run typecheck`, `bun test`. Commit the `bun.lock` that `bun install` writes, and rerun it after changing `package.json`; CI fails without a matching one. Give each dependency as `x.y.z` or `^x.y.z`; CI accepts no other form. Tests stay network-free; CI makes no live portal requests, on purpose.
 
 **License:** by contributing, you license your contribution under this repo's [MIT license](LICENSE), as upstream. Keep the license and attribution of anything you bring from a fork.
 
