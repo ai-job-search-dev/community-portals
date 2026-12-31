@@ -14,14 +14,14 @@ def has_search_syntax(markdown):
     in_code = False
     saw_search = False
     for line in markdown.splitlines():
-        if line.startswith("```"):
+        if re.match(r"^ {0,3}```", line):
             in_code = not in_code
             if in_code:
                 saw_search = False
         elif in_code:
-            if re.search(r"\bcli\.ts[ \t]+search\b", line) and not line.lstrip().startswith("#"):
+            if re.match(r"^\s*bun\s+run\s+(?:\S+/)?cli\.ts\s+search(?:\s|$)", line):
                 saw_search = True
-        elif re.match(r"^#{1,6}\s", line):
+        elif re.match(r"^ {0,3}#{1,6}\s", line):
             saw_search = False
         elif saw_search and QUERY_SYNTAX_LINE.match(line):
             return True
@@ -50,6 +50,10 @@ class PortalSkillTests(unittest.TestCase):
         syntax = "Query syntax: no quotes or operators.\n"
         self.assertTrue(has_search_syntax("## Commands\n" + block + "\nKey flags:\n" + syntax))
         self.assertFalse(has_search_syntax(syntax + block))
+        self.assertFalse(has_search_syntax(block.replace("search", "search-extra") + syntax))
+        self.assertFalse(has_search_syntax(block.replace("bun run", "echo bun run") + syntax))
+        self.assertFalse(has_search_syntax(block + "   ```text\n" + syntax + "   ```\n"))
+        self.assertTrue(has_search_syntax(block.replace("```", "  ```") + syntax))
         self.assertFalse(has_search_syntax("```bash\n" + command + syntax + "```\n"))
         self.assertFalse(has_search_syntax(block + "### Detail\n" + syntax))
         self.assertFalse(has_search_syntax(block.replace("search", "detail") + syntax))
