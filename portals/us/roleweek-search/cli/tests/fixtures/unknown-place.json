@@ -1,0 +1,13 @@
+{
+ "jsonrpc": "2.0",
+ "id": 1,
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "RoleWeek does not cover 'Springfield' yet. Covered metro areas (50-mile radius): Seattle (seattle), Boston (boston), Remote (remote). For roles open to people anywhere in the US or Canada, use metro='remote'."
+   }
+  ],
+  "isError": true
+ }
+}
