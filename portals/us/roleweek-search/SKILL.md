@@ -17,8 +17,11 @@ key, paid plan or runtime dependency is needed. Requires Bun on PATH.
 
 > Disclosure: the maker of RoleWeek wrote this portal and keeps it working.
 > Its links to RoleWeek's roles end in `?utm_source=mcp-ai-job-search`. That tag names
-> this portal, not you; it lets RoleWeek count the visits that come from here. Other
-> addresses, such as an employer's own site, are printed as they came.
+> this portal, not you; it lets RoleWeek count the visits that come from here. Every
+> search request carries the same word as `?src=mcp-ai-job-search`, so RoleWeek can
+> also count the searches that come from here. Other addresses, such as an employer's
+> own site, are printed as they came. What RoleWeek logs of a search stands under
+> "robots.txt and terms".
 
 ## Commands
 
@@ -38,7 +41,7 @@ bun run .agents/skills/roleweek-search/cli/src/cli.ts detail <id|url> [--format 
 | `--limit`, `-n` | 1 to 25; default 20. One answer per search, no further pages |
 | `--format` | `json` (default), `table` or `plain` |
 
-Query syntax: every word must match, in any order (`platform engineer` and `engineer platform` both find 166 roles, December 22, 2026); quotes change nothing (`"platform engineer"` finds the same 166), so pass a term bare; there is no `OR`, `NOT` or `-word`, and the CLI refuses them: run one search per alternative. A word matches whole, or, from four letters on, with a common ending (`test` finds `testing` and `tester`); some short forms are known (`ml`, `sre`, `k8s`); words that say nothing about a job (`job`, `role`, `hiring`, `in`, `new`) are ignored. Without `--location`, a city in the query is taken as the place (`meta.place` says which).
+Query syntax: every word must match, in any order (`platform engineer` and `engineer platform` both find 166 roles, December 22, 2026); quotes change nothing (`"platform engineer"` finds the same 166), so pass a term bare; there is no `OR`, `NOT` or `-word`, and the CLI refuses them: run one search per alternative (`OR` behind a place, as in `python Portland, OR`, is Oregon). A word matches whole, or, from four letters on, with a common ending (`test` finds `testing` and `tester`); some short forms are known (`ml`, `sre`, `k8s`); words that say nothing about a job (`job`, `role`, `hiring`, `in`, `new`) are ignored. Without `--location`, a city in the query is taken as the place (`meta.place` says which).
 
 Areas, each a city with the towns within about 50 miles: Seattle, San Francisco
 Bay Area, New York, Chicago, Toronto, Boston, Los Angeles, Vancouver, Washington
@@ -126,24 +129,30 @@ is a best-effort filter, not a renderer.
 
 ## robots.txt and terms
 
-- [robots.txt](https://roleweek.com/robots.txt) (checked December 22, 2026) opens with
+- [robots.txt](https://roleweek.com/robots.txt) (checked January 2, 2027) opens with
   "RoleWeek wants to be found: search engines, AI search and AI assistants may read
   every public page." For all user agents it disallows `/data/`, `/directions/`,
   `/partner-jobs/`, `/job/*?apply=`, `/job/*?orig=` and the form addresses under
   `/employers` and `/alerts`. The CLI asks for none of these: its only two addresses
-  are the search `/api/mcp` and role pages `/job/<id>/` without a query, and the code
-  refuses any other, redirects included. Crawlers that train models are kept off
+  are the search `/api/mcp?src=mcp-ai-job-search` and role pages `/job/<id>/` without a
+  query, and the code refuses any other, redirects included. Crawlers that train models are kept off
   `/job/`; this CLI is none.
 - The search is RoleWeek's public connector for AI assistants, listed in
   [llms.txt](https://roleweek.com/llms.txt): "Read-only, no sign-in, no API key."
-- The [terms of use](https://roleweek.com/terms/) (effective December 22, 2026) say under
+- The [terms of use](https://roleweek.com/terms/) (effective December 23, 2026) say under
   "Acceptable use": "Please don’t misuse RoleWeek. That includes interfering with the
   site, the AI connector or their security, using automated tools at a rate that slows
   them down for others, sending false information through our forms or reports, or using
   RoleWeek to break the law." Nothing else in them limits automated reading, so this
   portal ships with `enabled: true`.
-- Of a search RoleWeek logs the filters and whether it had words and how long they were,
-  never the words, for 30 days ([privacy](https://roleweek.com/privacy/)).
+- What RoleWeek keeps of a search, for 30 days ([privacy](https://roleweek.com/privacy/),
+  checked January 2, 2027): the time, the address requested with its `src` word, the
+  tool (`search_jobs`), the filters, whether there were search words and how long they were (never the words),
+  whether an employer's name matched (never the name), whether it worked, how long it
+  took, the size of the answer, and this CLI's user agent, `roleweek-cli/1.0`. The log
+  holds no IP address; against abuse the server keeps the address of the asking computer
+  in memory and forgets it after 10 minutes without a request. For role pages, which
+  `detail` reads, a log is kept only of search and AI crawlers that name themselves.
 
 `/scrape` discovers this folder automatically. For the request and answer forms, see
 [url-reference.md](url-reference.md).

@@ -32,6 +32,10 @@ test('detail prints JSON or plain text', async () => {
   for (const out of [json.stdout, plain.stdout]) expect(out).not.toMatch(/HIDDEN|undefined|\[object/)
 })
 
+test('OR behind a place is Oregon, not an operator', async () => {
+  for (const words of ['python Portland, OR', 'python Portland OR', 'Portland, OR python']) expect((await runCLI('search', '-q', words)).stderr).toBe('')
+})
+
 test('help is an answer, not an error', async () => {
   for (const args of [['--help'], ['-h'], ['search', '--help'], ['detail', '-h'], []]) {
     const { stdout, stderr, exitCode } = await runCLI(...args)
@@ -45,7 +49,7 @@ test('a wrong call is refused with its own code before anything is asked', async
     ['UNKNOWN_FLAG', ['search', '--city', 'Austin']], ['UNKNOWN_FLAG', ['search', '--constructor', 'x']], ['UNKNOWN_FLAG', ['search', '-x']], ['UNKNOWN_FLAG', ['detail', OPEN, '--limit', '3']],
     ['UNSUPPORTED_FLAG', ['search', '--page', '2']], ['UNSUPPORTED_FLAG', ['search', '--page=2']],
     ['BAD_ARG', ['search', '--help=yes']], ['BAD_ARG', ['search', '-q', 'a', '--query', 'b']], ['BAD_ARG', ['search', 'rust']], ['BAD_ARG', ['search', '-q', 'x'.repeat(201)]],
-    ['BAD_ARG', ['search', '-q', '"--"']], ['BAD_ARG', ['search', '-q', 'rust OR go']], ['BAD_ARG', ['search', '-q', 'rust -senior']],
+    ['BAD_ARG', ['search', '-q', '"--"']], ['BAD_ARG', ['search', '-q', 'rust OR go']], ['BAD_ARG', ['search', '-q', 'python Portland, OR OR Seattle']], ['BAD_ARG', ['search', '-q', 'rust NOT go']], ['BAD_ARG', ['search', '-q', 'rust -senior']],
     ['BAD_ARG', ['search', '--limit', '-3']], ['BAD_ARG', ['search', '--limit', '26']], ['BAD_ARG', ['search', '--limit', '2.5']], ['BAD_ARG', ['search', '--jobage', '0']], ['BAD_ARG', ['search', '--jobage', 'week']],
     ['BAD_ARG', ['search', '--level', 'boss']], ['BAD_ARG', ['search', '--level', 'senior,']], ['BAD_ARG', ['search', '--role', 'nurse']], ['BAD_ARG', ['search', '--mode', 'space']], ['BAD_ARG', ['search', '--format', 'xml']],
     ['BAD_ARG', ['detail', OPEN, '--format', 'table']],

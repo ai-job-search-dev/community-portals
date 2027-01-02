@@ -160,9 +160,11 @@ test('entities are decoded once, and markup a browser hides is dropped', () => {
   expect(cleanHtml('a<p title="x > y" hidden>secret<p>b')).toBe('a')
   expect(cleanHtml('<p>5 < 6 and < 2 years > none</p><img alt="x" style="display:none">end')).toBe('5 < 6 and < 2 years > none\n\nend')
   for (const hidden of ['<!-- a > b HIDDEN -->', '<!doctype HIDDEN>', '<noscript>HIDDEN</noscript>', '<iframe title="</iframe>">HIDDEN</iframe>', '<my_el hidden>HIDDEN</my_el>', '<x:y style="color:red;visibility&#58;hidden">HIDDEN</x:y>',
-    '<template><p>HIDDEN</p></template >', '<SCRIPT>HIDDEN</SCRIPT>', '<DIV HIDDEN>HIDDEN</DIV>', '<div hidden><div>HIDDEN</div>HIDDEN</div>', '<p title="HIDDEN</p>', '<scr<script></script>ipt>HIDDEN</script>', '<p\fhidden>HIDDEN</p>']) {
+    '<template><p>HIDDEN</p></template >', '<SCRIPT>HIDDEN</SCRIPT>', '<DIV HIDDEN>HIDDEN</DIV>', '<div hidden><div>HIDDEN</div>HIDDEN</div>', '<p title="HIDDEN</p>', '<scr<script></script>ipt>HIDDEN</script>', '<p\fhidden>HIDDEN</p>',
+    '<div hidden><a title="</div>">HIDDEN</a></div>', "<DIV hidden><p title='</div>'><div>HIDDEN</div>HIDDEN</DIV>", '<div hidden><a title="</div>HIDDEN', '<div hidden><textarea></div>HIDDEN</textarea></div>', '<div hidden><title></div>HIDDEN']) {
     expect(cleanHtml(`<p>seen</p>${hidden}`)).toBe('seen')
   }
+  expect(cleanHtml('<div hidden><a title="</div>">HIDDEN</a></div><p title="</p>">seen</p>')).toBe('seen')
   expect(cleanHtml('<<b>script>x')).toBe('script>x')
 })
 

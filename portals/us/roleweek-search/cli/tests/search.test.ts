@@ -90,7 +90,8 @@ test('more days than RoleWeek lists mean all 7', async () => {
 test('a place with its state is asked for by its city', () => {
   const asked = { 'Austin, TX': ['Austin', 'TX'], 'austin, texas, usa': ['austin', 'TX', 'the US'], 'Toronto, ON, Canada': ['Toronto', 'ON', 'Canada'], 'Toronto, Ontario, North America': ['Toronto', 'ON'], 'Montréal, Québec': ['Montréal', 'QC'],
     'Washington, DC': ['Washington DC', 'DC'], 'Washington, D.C.': ['Washington DC', 'DC'], 'Washington D.C.': ['Washington DC', null], 'New York, NY': ['New York', 'NY'], 'New York': ['New York', null], LA: ['LA', null], 'Dallas, Fort Worth': ['Dallas Fort Worth', null],
-    'Bellevue, United States': ['Bellevue', null, 'the US'], 'Vancouver, Canada': ['Vancouver', null, 'Canada'], 'Toronto, USA, Canada': ['Toronto', null], remote: ['remote', null] }
+    'Bellevue, United States': ['Bellevue', null, 'the US'], 'Vancouver, Canada': ['Vancouver', null, 'Canada'], 'Toronto, USA, Canada': ['Toronto', null],
+    'Toronto, ON, CA': ['Toronto', 'ON', 'Canada'], 'Montréal, Québec, ca': ['Montréal', 'QC', 'Canada'], 'San Diego, CA, US': ['San Diego', 'CA', 'the US'], 'Ontario, CA': ['Ontario', 'CA'], remote: ['remote', null] }
   for (const [input, [city, region, country]] of Object.entries(asked)) expect(place(input)).toEqual({ city, region, country: country ?? null } as Place)
 })
 
@@ -98,12 +99,13 @@ test('a country is held against the state and the area, never dropped', async ()
   const from = (area: string) => say(`**1 role** on RoleWeek: ${area}, posted in the last 7 days. Data updated Dec 23, 2026, 03:42 UTC.\n${row('A', 'posted Dec 22')}`)
   const refused = (location: string, area: string) => search({ location }, from(area)).then(() => 'found', error => `${error.code}: ${error.message}`)
   for (const [location, area] of [['Austin, TX, USA', 'the Austin area'], ['Austin, USA', 'the Austin area'], ['Toronto, ON, Canada', 'the Toronto area'], ['Toronto, Canada', 'the Toronto area'],
-    ['Toronto, North America', 'the Toronto area'], ['Calgary, AB, Canada', 'the Calgary area'], ['remote', 'remote (US/Canada)'], ['elsewhere', 'elsewhere in the US and Canada']] as const) {
+    ['Toronto, North America', 'the Toronto area'], ['Calgary, AB, Canada', 'the Calgary area'], ['Toronto, ON, CA', 'the Toronto area'], ['Toronto, CA', 'the Toronto area'], ['San Diego, CA', 'the San Diego area'], ['remote', 'remote (US/Canada)'], ['elsewhere', 'elsewhere in the US and Canada']] as const) {
     expect([location, await refused(location, area)]).toEqual([location, 'found'])
   }
   const areas = 'its areas in Canada are Toronto, Vancouver, Montreal. "remote"'
   expect(await refused('Austin, Canada', 'the Austin area')).toStartWith(`UNKNOWN_PLACE: RoleWeek's Austin area is in TX, not in Canada: ${areas}`)
   expect(await refused('Vancouver, USA', 'the Vancouver area')).toStartWith("UNKNOWN_PLACE: RoleWeek's Vancouver area is in BC, not in the US: its areas in the US are Seattle, San Francisco Bay Area, New York, Chicago, Boston, ")
+  expect(await refused('Austin, CA', 'the Austin area')).toStartWith("UNKNOWN_PLACE: RoleWeek's Austin area is in TX: in CA it has San Francisco Bay Area, Los Angeles, San Diego")
   expect(await refused('remote, Canada', 'remote (US/Canada)')).toStartWith('UNKNOWN_PLACE: RoleWeek has no state or country filter: "remote" covers the US and Canada together')
   expect(await refused('Elsewhere, TX', 'elsewhere in the US and Canada')).toStartWith('UNKNOWN_PLACE: RoleWeek has no state or country filter: "elsewhere" covers the US and Canada together')
   const asked = async (location: string) => { try { await search({ location }, { fetch }) } catch (error) { return (error as Error).message } }

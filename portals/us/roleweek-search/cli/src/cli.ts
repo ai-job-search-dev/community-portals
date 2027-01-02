@@ -92,8 +92,9 @@ export async function main(argv: string[]): Promise<void> {
   if (query !== undefined && query.length > 200) throw new CLIError('--query takes at most 200 characters', 'BAD_ARG')
   // without a letter or a digit there is nothing to match, and the search would answer with every role
   if (query !== undefined && !/[\p{L}\p{N}]/u.test(query)) throw new CLIError('--query needs a word to search for', 'BAD_ARG')
-  // the search would read all three as ordinary words, so `rust OR go` would ask for both: say so instead
-  if (/(?:^|\s)(?:OR|NOT)(?=\s|$)|(?:^|\s)-\w/.test(query ?? '')) throw new CLIError("RoleWeek's search has no OR, NOT or -word: every word must match; run one search per alternative", 'BAD_ARG')
+  // the search would read all three as ordinary words, so `rust OR go` would ask for both: say so instead. Behind a comma, or as
+  // the last word, OR stands between no two alternatives: it is Oregon, as in "python Portland, OR"
+  if (/(?:^|[^\s,]\s+|^\s*)OR(?=\s+\S)|(?:^|\s)NOT(?=\s|$)|(?:^|\s)-\w/.test(query ?? '')) throw new CLIError("RoleWeek's search has no OR, NOT or -word: every word must match; run one search per alternative", 'BAD_ARG')
   const role = flags.get('--role'), mode = flags.get('--mode')
   const options: SearchOptions = {
     query, location: flags.get('--location'), days: whole(flags, '--jobage', 999_999), limit: whole(flags, '--limit', MAX_LIMIT),

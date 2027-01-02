@@ -59,6 +59,11 @@ export function place(input: string): Place {
     const named = parts.pop() ?? ''
     if (!/^north/i.test(named)) countries.add(/^canada$/i.test(named) ? 'Canada' : 'the US')
   }
+  // "Toronto, ON, CA", the form of a posting's own location: behind a province, CA is Canada's code and not California's
+  if (parts.length > 2 && parts.at(-1)?.toUpperCase() === 'CA' && CANADA.split(' ').includes(regionCode(parts.at(-2) ?? '') ?? '')) {
+    parts.pop()
+    countries.add('Canada')
+  }
   const [country = null] = countries.size === 1 ? countries : []
   const last = parts.at(-1)
   if (last === undefined) {
@@ -95,6 +100,8 @@ export function checkRegion(at: Place, area: string): void {
     throw new CLIError(`RoleWeek has no state or country filter: "${area}" covers the US and Canada together. Ask for "${area}" alone; the location of a role names its country where the employer does.`, 'UNKNOWN_PLACE')
   }
   const codes = Object.hasOwn(AREAS, area) ? (AREAS[area] ?? '').split(' ') : []
+  // "Toronto, CA" names no province, but an area of Canada answers to it: CA was the country
+  if (at.region === 'CA' && codes[0] && countryOf(codes[0]) === 'Canada') return
   if (at.region && codes.length && !codes.includes(at.region)) {
     throw new CLIError(`RoleWeek's ${area} area is in ${codes.join(', ')}: ${inRegion(at.region)}. ${ALSO}.`, 'UNKNOWN_PLACE')
   }
