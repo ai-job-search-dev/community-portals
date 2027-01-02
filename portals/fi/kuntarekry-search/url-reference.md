@@ -41,6 +41,12 @@ Row fields used: `id` (number), `name` (URL slug, the CLI's id), `url`
 (`d.m.yyyy`), `publication_time` / `publication_end_time`, `employment_type`,
 `profession`, `ext_id` (job key), `published` (`"24h"` or empty), `anonymous`.
 
+Employers can leave tags out, and a filter does not match a job without its tag.
+On 24.12.2026, 15 of the 41 City of Vantaa rows had `location_tags: []`: the
+`location` id for Vantaa missed them, the `region` id for Uusimaa found them. All
+41 had an empty `employment_type`, and no `employment` or `hour` id matched any
+job in Vantaa.
+
 ## Filter vocabulary: `GET /fi/api/filters-data/`
 
 JSON with `locations` (20 regions, each with `children` municipalities),
