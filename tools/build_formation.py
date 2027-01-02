@@ -9,8 +9,7 @@ assets/mascot/FLAG-ICONS-LICENSE).
 CI rebuilds it when a push to main touches portals/ or the mascot files,
 and publishes it to the mascot branch.
 
-    uv run --no-project --with-requirements tools/requirements-mascot.txt \\
-        python tools/build_formation.py --out /tmp/formation.gif
+    uv run --group mascot python tools/build_formation.py --out /tmp/formation.gif
 """
 
 import argparse

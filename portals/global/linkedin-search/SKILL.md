@@ -47,7 +47,7 @@ Run it on your own responsibility.
 bun run .agents/skills/linkedin-search/cli/src/cli.ts search --location "<place>" [flags]
 ```
 
-Query syntax: phrase quoting not honoured; OR not verified.
+Query syntax: phrase quoting and OR not verified; the guest search endpoint reports no result total, so the bare-vs-quoted count comparison cannot run. Leave phrase quotes out of the query, but shell-quote the whole term so it stays one argument: `-q "data engineer"`, not `-q data engineer` (which sends only `data`).
 
 Key flags:
 - `--location <text>` / `-l <text>` — **required.** A LinkedIn place string, e.g. `"Mumbai, Maharashtra, India"`, `"Berlin, Germany"`, `"London, United Kingdom"`, or `"Remote"`.

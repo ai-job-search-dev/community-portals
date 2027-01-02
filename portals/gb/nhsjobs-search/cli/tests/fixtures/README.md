@@ -7,6 +7,7 @@ user agent (`Mozilla/5.0 (compatible; nhsjobs-search-cli/1.0)`).
   unmodified (three public vacancies).
 - `advert-C9201-26-00134.html` - `GET /candidate/jobadvert/C9201-26-00134`, trimmed to the
   page's `<main>` element. The "Employer contact details" block (a named contact's email
-  and phone number) was removed; nothing else was changed.
+  and phone number) was removed and replaced by an HTML comment marking the cut, and the
+  form `_csrf` tokens were replaced with `REDACTED`; nothing else was changed.
 
 Both are public job adverts. Refresh them if the markup changes and the parser tests fail.

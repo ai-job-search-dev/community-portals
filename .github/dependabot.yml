@@ -7,8 +7,11 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  # Portals ship no lockfile, so a major bump changes what every fresh install resolves.
-  - package-ecosystem: "npm"
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "bun"
     directories: ["/portals/*/*/cli"]
     schedule:
       interval: "weekly"

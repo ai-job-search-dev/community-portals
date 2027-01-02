@@ -11,7 +11,7 @@ description: >
   Werkstudent Berlin, Werkstudent München, Werkstudent Hamburg, Praktikum, Praktikumsstelle,
   Pflichtpraktikum, Studentenjob, Stellen für Studenten, workingstudentjobs.
 context: fork
-enabled: false  # robots.txt, read strictly, blocks the API calls this CLI makes for generic user-agents; see "robots.txt caveat" below before enabling
+enabled: true  # set to false to keep this portal installed but have /scrape skip it
 allowed-tools: Bash(bun run .agents/skills/workingstudentjobs-search/cli/src/cli.ts *)
 ---
 
@@ -25,13 +25,11 @@ mode. About 19,600 live roles across Germany.
 
 It uses the site's **free public Jobs API** (no key, zero runtime dependencies - runs with just
 `bun`). The site's terms (section 6) explicitly permit API use, including in apps, and its
-`llms.txt` tells automated clients to use the API instead of scraping pages. **robots.txt caveat:**
-for generic user-agents it disallows `/api/` and re-allows only the exact path `/api/v1/jobs$`;
-read strictly, that leaves the documented detail endpoint and any list URL with query parameters
-(which every call needs, including the `ref` the API asks for) outside the allow rule. Named AI
-agents (ClaudeBot, Claude-User, GPTBot and others) get `Allow: /`. **This portal therefore ships
-with `enabled: false`**, and `/scrape` covers the site through WebSearch until you enable it. Set
-`enabled: true` only once the site allows `/api/v1/` for all user-agents.
+`llms.txt` tells automated clients to use the API instead of scraping pages. **robots.txt:** for
+generic user-agents it disallows `/api/` and re-allows `/api/v1/` (checked 2026-12-16), which covers
+every request this CLI makes: list calls with parameters and `/api/v1/jobs/{id}`. Until 2026-12-16
+the `*` group re-allowed only the exact path `/api/v1/jobs$`, so the portal first shipped
+`enabled: false`; the site's maintainer then widened the rule for API clients.
 
 The API is the site's sanctioned access path: the terms (section 5) forbid automated scraping *except* through the API, so **the CLI never requests HTML pages** - only `/api/v1/` on
 `www.workingstudentjobs.de`, with any other host or path refused, redirects included. It sends

@@ -11,7 +11,7 @@ point at `https://beta.jobs.nhs.uk`, which the CLI rewrites to `www`; `detail` a
 Documented in NHSBSA's *Self-Serve Job Adverts API* (V1.07, May 2026). No key. Returns
 `application/xml`.
 
-| Param | CLI flag | Values / notes |
+| Param | CLI flag | Feed values / notes (CLI values: see SKILL.md) |
 |---|---|---|
 | `keyword` | `--query` | Free text. Words OR-matched, quotes ignored. |
 | `location` | `--location` | Place name or postcode. |

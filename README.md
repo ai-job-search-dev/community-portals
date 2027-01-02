@@ -20,6 +20,8 @@ In your AI Job Search checkout, ask your agent:
 
 Browse `portals/<country>/` for your market and swap in your job board's folder. `/scrape` picks it up automatically.
 
+Use bun 1.4.0 or newer. Bun 1.3.10 can't read most of the lockfiles here: it prints `error: Unknown lockfile version`, ignores the file and installs the newest matching versions instead of the ones CI tested.
+
 ## Add a portal
 
 Built a portal for your market? Generate it with `/add-portal` in AI Job Search, then open a PR here that adds it under `portals/<country>/` and lists you as its owner in `.github/CODEOWNERS`. You own what you add. [CONTRIBUTING.md](CONTRIBUTING.md) covers the layout, the review bar, and how ownership works, including how to step down.

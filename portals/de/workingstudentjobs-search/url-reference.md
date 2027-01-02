@@ -25,17 +25,18 @@ OpenAPI 3.1: https://www.workingstudentjobs.de/openapi.json. Everything below wa
   spreading requests over many IPs). No rights are granted in third-party job content. The site may
   change, limit or end the API and may block access that breaks these conditions.
 
-**robots.txt** (fetched 2026-12-08): `User-agent: *` - `Allow: /`, `Disallow: /admin/`,
-`Disallow: /api/`, **`Allow: /api/v1/jobs$`**, `Disallow: /apply/`, `Disallow: /cdn-cgi/`,
-`Disallow: /go/`. Named AI agents (ClaudeBot, Claude-User, GPTBot, ...) get `Allow: /` with only
+**robots.txt** (fetched 2026-12-16): `User-agent: *` - `Allow: /`, `Disallow: /admin/`,
+`Disallow: /api/`, **`Allow: /api/v1/`**, `Disallow: /apply/`, `Disallow: /cdn-cgi/`,
+`Disallow: /go/`. Googlebot and Bingbot keep the narrower `Allow: /api/v1/jobs$`. Named AI agents (ClaudeBot, Claude-User, GPTBot, ...) get `Allow: /` with only
 `/apply/` and `/go/` disallowed. `Content-Signal: ai-train=yes, search=yes, ai-input=yes`.
 `llms.txt` says: "Use this instead of scraping pages."
 
-Read strictly (RFC 9309, where `$` anchors the end of the path including any query), the `*` group
-allows only the bare `/api/v1/jobs`: list calls with query parameters and `/api/v1/jobs/{id}` fall
-under `Disallow: /api/`. The terms (section 6), the developer docs that define these endpoints and
-the `ref` parameter, and `llms.txt` all direct API clients to exactly these URLs, so the CLI treats
-the API as the sanctioned path. Re-checked unchanged on 2026-12-10.
+Under RFC 9309 the longest matching rule wins, so `Allow: /api/v1/` overrides `Disallow: /api/`
+for every URL the CLI requests, query strings included. Until 2026-12-16 the `*` group had
+`Allow: /api/v1/jobs$` instead, where `$` anchors the end of the path including any query: that
+left list calls with parameters and `/api/v1/jobs/{id}` disallowed, and the portal shipped
+`enabled: false`. The site's maintainer widened the rule to `/api/v1/` on 2026-12-16; the rule
+was meant for search engines, which keep the narrow one.
 
 The CLI only requests `/api/v1/jobs` and `/api/v1/jobs/{id}`, never HTML pages, `/apply/` or `/go/`.
 

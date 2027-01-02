@@ -19,7 +19,8 @@ jobs:
   security-guards:
     # Portals ship CLI code and skill frontmatter that every fork user executes,
     # so this job fails PRs that add package lifecycle scripts or install config,
-    # widen a skill's allowed-tools beyond its own CLI, or leave a portal folder
+    # widen a skill's allowed-tools beyond its own CLI, leave a portal without a
+    # bun.lock of plain npm registry packages, or leave a portal folder
     # without exactly one CODEOWNERS line. Honest limit: a PR can
     # edit this workflow itself, so these guards catch accidents and casual
     # attempts, not a determined author - branch protection with required checks
@@ -75,7 +76,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      - run: bun install --ignore-scripts
+        with:
+          bun-version-file: .bun-version
+      # Passes silently without a bun.lock; security-guards fails that.
+      - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run typecheck
       - name: Run fixture/mock tests when present
         # The tool name is a directory name a pull request controls, so it

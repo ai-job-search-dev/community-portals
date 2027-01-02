@@ -1,3 +1,4 @@
+import "./no-network";
 import { afterEach, describe, expect, test } from "bun:test";
 import { assertBoardUrl, boardFetch, retryTiming } from "../src/helpers";
 
@@ -45,7 +46,11 @@ describe("boardFetch", () => {
     await expect(boardFetch(URL_OK, "application/xml")).rejects.toThrow(/500/);
     expect(s.calls).toBe(7);
     expect(s.delays).toHaveLength(6);
-    for (let i = 1; i < s.delays.length; i++) expect(s.delays[i]).toBeGreaterThanOrEqual(Math.min(500 * 2 ** i, 8000));
+    s.delays.forEach((d, i) => {
+      const base = Math.min(500 * 2 ** i, 8000);
+      expect(d).toBeGreaterThanOrEqual(base);
+      expect(d).toBeLessThan(base + 500);
+    });
   });
 
   test("404 returns an empty string without retrying", async () => {
@@ -60,7 +65,10 @@ describe("boardFetch", () => {
     expect(s.calls).toBe(1);
   });
 
-  test("only the declared board is ever contacted", () => {
+  test("only the declared board is ever contacted", async () => {
+    const s = stub([() => new Response("ok")]);
+    await expect(boardFetch("https://example.com/x", "text/html")).rejects.toThrow(/refusing/);
+    expect(s.calls).toBe(0);
     expect(() => assertBoardUrl("https://beta.jobs.nhs.uk/x")).toThrow();
     expect(() => assertBoardUrl("http://www.jobs.nhs.uk/x")).toThrow();
     expect(() => assertBoardUrl("https://example.com/x")).toThrow();

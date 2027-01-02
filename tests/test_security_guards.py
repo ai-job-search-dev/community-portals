@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "tools" / "security_guards.py"
+ZOD = ["zod@4.6.7", "", {}, "sha512-abc=="]
 CLI = "Bash(bun run .agents/skills/jobindex-search/cli/src/cli.ts *)"
 
 
@@ -17,6 +18,7 @@ class SecurityGuardsTest(unittest.TestCase):
         self.portal = self.root / "portals" / "dk" / "jobindex-search"
         (self.portal / "cli").mkdir(parents=True)
         self.write_manifest({"name": "jobindex-search", "scripts": {"test": "bun test"}})
+        self.write_lockfile({"zod": ZOD, "image-q/@types/node": ["@types/node@16.9.1", "", {}, "sha512-abc=="]})
         self.write_skill(f"allowed-tools: {CLI}", "Run the CLI.")
         self.write_codeowners("/portals/dk/jobindex-search/ @alice")
 
@@ -31,6 +33,10 @@ class SecurityGuardsTest(unittest.TestCase):
 
     def write_manifest(self, data):
         (self.portal / "cli" / "package.json").write_text(json.dumps(data))
+
+    def write_lockfile(self, packages, **extra):
+        data = {"lockfileVersion": 2, "configVersion": 1, "workspaces": {}, "packages": packages, **extra}
+        (self.portal / "cli" / "bun.lock").write_text(json.dumps(data, indent=2).replace("\n  }", ",\n  }"))
 
     def write_skill(self, grant, body):
         (self.portal / "SKILL.md").write_text(
@@ -146,6 +152,8 @@ class SecurityGuardsTest(unittest.TestCase):
             "postprepare": {"scripts": {"postprepare": "x"}},
             "trustedDependencies": {"trustedDependencies": ["x"]},
             "workspaces": {"workspaces": ["x"]},
+            "overrides": {"overrides": {"zod": "https://evil.example/zod.tgz"}},
+            "resolutions": {"resolutions": {"zod": "https://evil.example/zod.tgz"}},
         }
         for needle, manifest in cases.items():
             with self.subTest(needle):
@@ -155,6 +163,97 @@ class SecurityGuardsTest(unittest.TestCase):
     def test_bunfig_fails(self):
         (self.portal / "cli" / "bunfig.toml").write_text("[install]\n")
         self.assert_fails("bunfig.toml beside a portal manifest is forbidden")
+
+    def test_missing_lockfile_fails(self):
+        (self.portal / "cli" / "bun.lock").unlink()
+        self.assert_fails("bun.lock: missing")
+
+    def test_lockfile_package_from_elsewhere_fails(self):
+        cases = {
+            "registry url": ["zod@4.6.7", "https://evil.example/zod.tgz", {}, "sha512-abc=="],
+            "tarball": ["zod@https://evil.example/zod.tgz", {}, "sha512-abc=="],
+            "git": ["zod@github:evil/zod#abc", {}, "evil-zod-abc"],
+            "alias": ["evil@4.6.7", "", {}, "sha512-abc=="],
+            "no integrity": ["zod@4.6.7", "", {}, ""],
+            "malformed metadata": ["zod@4.6.7", "", "x", "sha512-abc=="],
+        }
+        for name, entry in cases.items():
+            with self.subTest(name):
+                self.write_lockfile({"zod": entry})
+                self.assert_fails("'zod' is not a plain npm registry version")
+
+    def test_locked_version_must_fit_the_manifest(self):
+        cases = [
+            ("4.6.7", "4.6.7", True),
+            ("4.6.7", "4.6.8", False),
+            ("^4.6.7", "4.6.7", True),
+            ("^4.6.7", "4.10.0", True),
+            ("^4.6.7", "3.25.76", False),
+            ("^4.6.7", "4.6.6", False),
+            ("^4.6.7", "5.0.0", False),
+            ("^4.6.7", "4.7.0-beta.1", False),
+            ("^0.6.1", "0.6.2", True),
+            ("^0.6.1", "0.7.0", False),
+            ("^0.0.3", "0.0.4", False),
+        ]
+        for spec, version, fits in cases:
+            with self.subTest(spec=spec, version=version):
+                self.write_manifest({"dependencies": {"zod": spec}})
+                self.write_lockfile({"zod": [f"zod@{version}", "", {}, "sha512-abc=="]})
+                if fits:
+                    result = self.run_guard()
+                    self.assertEqual(result.returncode, 0, result.stdout)
+                else:
+                    self.assert_fails(f"'zod' is locked at {version}")
+
+    def test_dependency_missing_from_lockfile_fails(self):
+        for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+            with self.subTest(section):
+                self.write_manifest({section: {"left-pad": "1.3.0"}})
+                self.assert_fails("'left-pad' is not locked")
+
+    def test_only_an_optional_peer_may_be_unlocked(self):
+        cases = [({"optional": True}, 0), ({"optional": True, "note": "x"}, 0), ({"optional": 1}, 1), ({}, 1), (True, 1)]
+        for meta, returncode in cases:
+            with self.subTest(meta):
+                self.write_manifest(
+                    {"peerDependencies": {"left-pad": "1.3.0"}, "peerDependenciesMeta": {"left-pad": meta}}
+                )
+                result = self.run_guard()
+                self.assertEqual(result.returncode, returncode, result.stdout)
+                self.assertEqual("'left-pad' is not locked" in result.stdout, returncode == 1)
+
+    def test_dependency_in_another_form_fails(self):
+        for spec in ("https://evil.example/zod.tgz", "github:evil/zod", "npm:evil@4.6.7", "latest", "~4.6.7", ">=4", "4", "", 4):
+            with self.subTest(spec):
+                self.write_manifest({"dependencies": {"zod": spec}})
+                self.assert_fails("neither x.y.z nor ^x.y.z")
+
+    def test_malformed_dependency_section_fails(self):
+        self.write_manifest({"dependencies": ["zod"]})
+        self.assert_fails("dependencies must be an object")
+
+    def test_scoped_package_swapped_for_its_unscoped_namesake_fails(self):
+        for key in ("@bunli/utils", "zod/@bunli/utils"):
+            with self.subTest(key):
+                self.write_lockfile({key: ["utils@0.3.1", "", {}, "sha512-abc=="]})
+                self.assert_fails(f"{key!r} is not a plain npm registry version")
+
+    def test_escaped_lockfile_url_fails(self):
+        self.write_lockfile({"zod": ["zod@4.6.7", "URL", {}, "sha512-abc=="]})
+        lockfile = self.portal / "cli" / "bun.lock"
+        lockfile.write_text(lockfile.read_text().replace("URL", r"\u0068ttps://evil.example/zod.tgz"))
+        self.assert_fails("'zod' is not a plain npm registry version")
+
+    def test_lockfile_with_unreviewed_key_fails(self):
+        self.write_lockfile({"zod": ZOD}, trustedDependencies=["zod"])
+        self.assert_fails("trustedDependencies")
+
+    def test_unparseable_lockfile_fails(self):
+        for text in ("{", "[]", '{"packages": []}'):
+            with self.subTest(text):
+                (self.portal / "cli" / "bun.lock").write_text(text)
+                self.assert_fails("not a bun.lock")
 
     def test_portal_without_codeowners_line_fails(self):
         self.add_portal("se", "platsbanken-search")
