@@ -239,5 +239,6 @@ describe("parseDetail", () => {
 describe("htmlToText", () => {
   test("keeps paragraph and list breaks and decodes entities", () => {
     expect(htmlToText("<p>Hei&nbsp;maailma</p><ul><li>yksi</li><li>kaksi &amp; kolme</li></ul>")).toBe("Hei maailma\n\n• yksi\n• kaksi & kolme")
+    expect(htmlToText("<p>&amp;lt;b&amp;gt; &#38;amp; &constructor;</p>")).toBe("&lt;b&gt; &amp; &constructor;")
   })
 })

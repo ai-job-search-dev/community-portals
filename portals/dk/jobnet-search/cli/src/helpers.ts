@@ -152,15 +152,12 @@ export function visibleHtml(html: string): string {
   return kept.join("")
 }
 
+const NAMED_ENTITIES: Record<string, string> = { lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " ", amp: "&" }
+
 export function stripHtml(html: string): string {
   return visibleHtml(html)
     .replace(/<[^>]*>/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
+    .replace(/&(lt|gt|quot|#39|nbsp|amp);/g, (_match, name) => NAMED_ENTITIES[name]!)
     .replace(/\s+/g, " ")
     .trim()
 }

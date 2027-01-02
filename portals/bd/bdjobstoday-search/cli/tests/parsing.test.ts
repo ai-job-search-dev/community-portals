@@ -68,6 +68,7 @@ describe("cleanText", () => {
     expect(cleanText("O&rsquo;Brien &ndash; lead")).toBe("O\u2019Brien \u2013 lead");
     expect(cleanText("&amp;lt;")).toBe("&lt;");
     expect(cleanText("&#38;lt;")).toBe("&lt;");
+    expect(cleanText("&amp;lt;b&amp;gt; &#38;amp; &constructor;")).toBe("&lt;b&gt; &amp; &constructor;");
   });
 });
 

@@ -33,6 +33,7 @@ describe('The Hub result normalization', () => {
   })
   test('HTML is readable, numeric entities are safe and dates are valid', () => {
     expect(cleanHtml('<p>R&amp;D &mdash; København</p><ul><li>A &lt; B</li><li>&#x1f680; &#999999999;</li></ul><script>bad()</script>')).toBe('R&D — København\n• A < B\n• 🚀')
+    expect(cleanHtml('&amp;lt;b&amp;gt; &#38;amp; &constructor;')).toBe('&lt;b&gt; &amp; &constructor;')
     expect(date('2026-02-30')).toBeNull()
     expect(date('not a date')).toBeNull()
   })
