@@ -76,6 +76,7 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
         job.industries ? `Industries: ${job.industries}` : "",
         `Status: ${STATUS_LABEL[job.applyState]}`,
         job.postedAgo ? `Posted: ${job.postedAgo}` : "",
+        job.pay ? `Pay: ${job.pay} (base pay range published by the employer)` : "",
         "",
         job.description || "(no description)",
         "",

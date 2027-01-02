@@ -69,6 +69,9 @@ bun run .agents/skills/linkedin-search/cli/src/cli.ts detail <id|url> [--format 
 LinkedIn `jobs/view/...` URL or a `urn:li:jobPosting:...` URN. Returns the full description,
 seniority, employment type, job function, and industries, plus:
 
+- `pay` - the employer-published base pay range from the posting's compensation box, or
+  `null` when the posting does not list one.
+
 - `applyState` - `open` (top card renders an Apply control), `closed` (LinkedIn's closed
   banner), `likely-closed` (a job top card with neither; LinkedIn does not always show the
   closed banner to guests, so a missing Apply control is the fallback signal), or `unknown` (no job

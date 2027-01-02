@@ -59,6 +59,7 @@ export interface JobCard {
 
 export interface JobDetail extends JobCard {
   description: string | null
+  pay: string | null
   seniority: string | null
   employmentType: string | null
   jobFunction: string | null
@@ -96,12 +97,25 @@ export function parsePostedAgo(text: string | null): number | null {
 
 /**
  * Extract the inner HTML of a <div> identified by a CSS class name, correctly
- * handling nested <div> elements by tracking tag depth.
+ * handling nested <div> elements by tracking tag depth. When exactClass is
+ * true, className must be one whole token in the div's class list.
  */
-export function extractDivContent(html: string, className: string): string | null {
+export function extractDivContent(html: string, className: string, exactClass = false): string | null {
   const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const openRe = new RegExp(`<div[^>]*class="[^"]*${escaped}[^"]*"[^>]*>`, 'i')
-  const open = openRe.exec(html)
+  let open: RegExpExecArray | null = null
+  if (exactClass) {
+    const tagRe = /<div\b[^>]*>/gi
+    let m: RegExpExecArray | null
+    while ((m = tagRe.exec(html)) !== null) {
+      const classMatch = m[0].match(/\sclass="([^"]*)"/i)
+      if (classMatch && classMatch[1].split(/\s+/).includes(className)) {
+        open = m
+        break
+      }
+    }
+  } else {
+    open = new RegExp(`<div[^>]*class="[^"]*${escaped}[^"]*"[^>]*>`, 'i').exec(html)
+  }
   if (!open) return null
 
   let i = open.index + open[0].length
@@ -335,6 +349,12 @@ export function parseJobDetail(html: string, id: string): JobDetail {
     description = withBreaks.split("\n").map(clean).join("\n").replace(/\n{3,}/g, "\n\n").trim() || null
   }
 
+  // Employer-published base pay range. Match the compensation__salary class
+  // token exactly: the enclosing compensation__salary-range wrapper and
+  // similar-job salary cards must not be mistaken for the posting's own range.
+  const salaryHtml = extractDivContent(html, "compensation__salary", true)
+  const pay = salaryHtml ? clean(salaryHtml) || null : null
+
   // Job-criteria items: subheader label -> text value.
   const criteria: Record<string, string> = {}
   const itemRe =
@@ -385,6 +405,7 @@ export function parseJobDetail(html: string, id: string): JobDetail {
     date: null,
     url: `https://www.linkedin.com/jobs/view/${id}`,
     description,
+    pay,
     seniority: criteria["seniority level"] ?? null,
     employmentType: criteria["employment type"] ?? null,
     jobFunction: criteria["job function"] ?? null,

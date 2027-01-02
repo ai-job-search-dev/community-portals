@@ -206,6 +206,42 @@ describe("parseJobDetail dropped fields", () => {
   });
 });
 
+describe("parseJobDetail compensation pay", () => {
+  const compensationBox = (salary: string) => `
+    <div class="compensation__salary-range">
+      <h3 class="compensation__heading">Base pay range</h3>
+      <div class="salary compensation__salary">${salary}</div>
+    </div>`;
+
+  test("reads the employer-published pay range from the compensation box", () => {
+    const job = parseJobDetail(
+      `<h1 class="topcard__title">Data Engineer</h1>${compensationBox("$75,000.00/yr - $125,000.00/yr")}`,
+      "300",
+    );
+    expect(job.pay).toBe("$75,000.00/yr - $125,000.00/yr");
+  });
+
+  test("pay is null when the posting has no compensation box", () => {
+    const job = parseJobDetail(`<h1 class="topcard__title">Data Engineer</h1>`, "301");
+    expect(job.pay).toBeNull();
+  });
+
+  test("ignores the compensation range wrapper and similar-job salary cards", () => {
+    const job = parseJobDetail(
+      `<h1 class="topcard__title">Data Engineer</h1>
+       <div class="compensation__salary-range">
+         <span class="salary-info">$999,000.00/yr</span>
+       </div>
+       <div class="similar-jobs">
+         <div class="salary-info">$888,000.00/yr</div>
+       </div>
+       <div data-class="compensation__salary">$777,000.00/yr</div>`,
+      "302",
+    );
+    expect(job.pay).toBeNull();
+  });
+});
+
 describe("decodeHtmlEntities (via parseJobDetail)", () => {
   test("decodes hex entities inside the job title", () => {
     const html = `<h1 class="topcard__title">Se&#xF1;or Engineer</h1>`;
