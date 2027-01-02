@@ -152,6 +152,8 @@ bun run .agents/skills/job-room-search/cli/src/cli.ts detail e75c4b4a-ff96-477c-
 
 ## Output formats
 
+`url` in search results is the job-room.ch page for a person to open. Do not fetch it: `robots.txt` disallows `/job-search/`. Use `detail <id>` to read the posting.
+
 | Format | Best for |
 |--------|----------|
 | `json` | Default — programmatic use, passing IDs to `detail` |
