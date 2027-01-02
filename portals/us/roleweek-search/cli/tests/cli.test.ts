@@ -33,7 +33,10 @@ test('detail prints JSON or plain text', async () => {
 })
 
 test('OR behind a place is Oregon, not an operator', async () => {
-  for (const words of ['python Portland, OR', 'python Portland OR', 'Portland, OR python']) expect((await runCLI('search', '-q', words)).stderr).toBe('')
+  for (const words of ['python Portland, OR', 'python Portland OR', 'Portland, OR python']) {
+    const { stderr, exitCode } = await runCLI('search', '-q', words)
+    expect([exitCode, stderr]).toEqual([0, ''])
+  }
 })
 
 test('help is an answer, not an error', async () => {

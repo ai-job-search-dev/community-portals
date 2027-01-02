@@ -100,8 +100,8 @@ export function checkRegion(at: Place, area: string): void {
     throw new CLIError(`RoleWeek has no state or country filter: "${area}" covers the US and Canada together. Ask for "${area}" alone; the location of a role names its country where the employer does.`, 'UNKNOWN_PLACE')
   }
   const codes = Object.hasOwn(AREAS, area) ? (AREAS[area] ?? '').split(' ') : []
-  // "Toronto, CA" names no province, but an area of Canada answers to it: CA was the country
-  if (at.region === 'CA' && codes[0] && countryOf(codes[0]) === 'Canada') return
+  // "Toronto, CA" names no province, but an area of Canada answers to it: CA was the country. Not for "Ontario, CA", a city in California
+  if (at.region === 'CA' && !regionCode(at.city) && codes[0] && countryOf(codes[0]) === 'Canada') return
   if (at.region && codes.length && !codes.includes(at.region)) {
     throw new CLIError(`RoleWeek's ${area} area is in ${codes.join(', ')}: ${inRegion(at.region)}. ${ALSO}.`, 'UNKNOWN_PLACE')
   }

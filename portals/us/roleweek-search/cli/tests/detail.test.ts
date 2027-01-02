@@ -164,7 +164,9 @@ test('entities are decoded once, and markup a browser hides is dropped', () => {
     '<div hidden><a title="</div>">HIDDEN</a></div>', "<DIV hidden><p title='</div>'><div>HIDDEN</div>HIDDEN</DIV>", '<div hidden><a title="</div>HIDDEN', '<div hidden><textarea></div>HIDDEN</textarea></div>', '<div hidden><title></div>HIDDEN']) {
     expect(cleanHtml(`<p>seen</p>${hidden}`)).toBe('seen')
   }
-  expect(cleanHtml('<div hidden><a title="</div>">HIDDEN</a></div><p title="</p>">seen</p>')).toBe('seen')
+  for (const hidden of ['<div hidden><a title="</div>">HIDDEN</a></div>', '<textarea hidden><b title="HIDDEN <textarea></textarea>', '<div hidden><title><i HIDDEN</title></div>']) {
+    expect(cleanHtml(`${hidden}<p title="</p>">seen</p>`)).toBe('seen')
+  }
   expect(cleanHtml('<<b>script>x')).toBe('script>x')
 })
 

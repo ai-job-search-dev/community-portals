@@ -242,19 +242,21 @@ function isHiddenTag(attrs: string): boolean {
 /**
  * Where the element opened just before `from` ends: `inner` before its own close tag, `end` past it; the end of the text when it has none.
  * Every tag on the way is read whole, so a close tag inside a quoted attribute ends nothing, and a tag that never ends holds all the rest.
- * What stands in a <textarea> or <title> is text, tags and all.
+ * What stands in a <textarea> or <title> is text, tags and all: only its own close tag ends it, be it this element or one inside.
  */
 function elementEnd(html: string, tag: string, from: number): { inner: number; end: number } {
+  const textOnly = /^(?:textarea|title)$/i
+  const closeOf = (name: string, start: number) => {
+    const at = html.slice(start).search(new RegExp(`</${name}(?=[\\s/>])`, 'i'))
+    return at < 0 ? html.length : start + at
+  }
+  if (textOnly.test(tag)) from = closeOf(tag, from)
   const same = new RegExp(`<(/?)([a-zA-Z][^\\s/>]*)(?:${ATTRS}(>)|[\\s\\S]*$)`, 'g')
   same.lastIndex = from
   let depth = 1
   for (let m = same.exec(html); m; m = same.exec(html)) {
     if (!m[3]) break
-    if (!m[1] && /^(?:textarea|title)$/i.test(m[2] ?? '')) {
-      const close = html.slice(same.lastIndex).search(new RegExp(`</${m[2]}(?=[\\s/>])`, 'i'))
-      if (close < 0) break
-      same.lastIndex += close
-    }
+    if (!m[1] && textOnly.test(m[2] ?? '')) same.lastIndex = closeOf(m[2] ?? '', same.lastIndex)
     if ((m[2] ?? '').toLowerCase() !== tag.toLowerCase()) continue
     depth += m[1] ? -1 : 1
     if (depth === 0) return { inner: m.index, end: same.lastIndex }

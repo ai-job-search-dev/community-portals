@@ -106,6 +106,7 @@ test('a country is held against the state and the area, never dropped', async ()
   expect(await refused('Austin, Canada', 'the Austin area')).toStartWith(`UNKNOWN_PLACE: RoleWeek's Austin area is in TX, not in Canada: ${areas}`)
   expect(await refused('Vancouver, USA', 'the Vancouver area')).toStartWith("UNKNOWN_PLACE: RoleWeek's Vancouver area is in BC, not in the US: its areas in the US are Seattle, San Francisco Bay Area, New York, Chicago, Boston, ")
   expect(await refused('Austin, CA', 'the Austin area')).toStartWith("UNKNOWN_PLACE: RoleWeek's Austin area is in TX: in CA it has San Francisco Bay Area, Los Angeles, San Diego")
+  expect(await refused('Ontario, CA', 'the Toronto area')).toStartWith("UNKNOWN_PLACE: RoleWeek's Toronto area is in ON: in CA it has San Francisco Bay Area, Los Angeles, San Diego")
   expect(await refused('remote, Canada', 'remote (US/Canada)')).toStartWith('UNKNOWN_PLACE: RoleWeek has no state or country filter: "remote" covers the US and Canada together')
   expect(await refused('Elsewhere, TX', 'elsewhere in the US and Canada')).toStartWith('UNKNOWN_PLACE: RoleWeek has no state or country filter: "elsewhere" covers the US and Canada together')
   const asked = async (location: string) => { try { await search({ location }, { fetch }) } catch (error) { return (error as Error).message } }
