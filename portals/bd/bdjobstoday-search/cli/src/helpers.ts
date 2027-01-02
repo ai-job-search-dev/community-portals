@@ -131,7 +131,140 @@ export function stripInvisible<T>(value: T): T {
 const NEVER_RENDERED = new Set(["script", "style", "template", "noscript", "iframe", "noembed", "noframes"])
 const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"])
 const MAX_HIDDEN_DEPTH = 256
-const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\b/i
+
+// HTML's whitespace, which is also CSS's. JavaScript's \s takes the no-break
+// space and other Unicode spaces too, which HTML and CSS read as ordinary
+// characters.
+const WS = String.raw`[\t\n\f\r ]`
+const TAG_SEP = String.raw`[\t\n\f\r /]`
+
+// A tag's attributes, as the HTML tokenizer reads them. A name starts with any
+// character but whitespace, `/` or `>` (`=` included) and runs to whitespace,
+// `/`, `>` or `=`. A value follows `=`: quoted, where a quote left open runs to
+// the end of the input; unquoted, starting with neither a quote nor whitespace
+// and running to whitespace or `>`, quotes included; or missing, right before
+// `>` or the end. A quote anywhere else is an ordinary character. Every part
+// matches as much as it can, and no two of them can start at the same
+// character, so any input has one parse and a failed match (ATTRS before a bare
+// `>`) backtracks in linear time.
+const ATTR_NAME = String.raw`[^\t\n\f\r />][^\t\n\f\r />=]*(?![^\t\n\f\r />=])`
+const ATTR_VALUE = String.raw`"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\t\n\f\r >"'][^\t\n\f\r >]*(?![^\t\n\f\r >])|(?=>|$)`
+const ATTRS = String.raw`(?:${WS}|/|${ATTR_NAME}(?:${WS}*=${WS}*(?:${ATTR_VALUE})|(?!${WS}*=)))*`
+// A tag ends at `>`, or at the end of the input when it is left open.
+const TAG_END = String.raw`(?:>|$)`
+
+// As in the HTML tokenizer, a tag name runs from an ASCII letter up to
+// whitespace, `/` or `>`, so `my_el` and `w:p` are names too. A name never
+// takes those characters, so where it ends is never in doubt.
+const TAG_NAME = String.raw`[a-zA-Z][^\t\n\f\r />]*`
+
+/**
+ * Drop a tag left open at the end of the input, and everything after it, as a
+ * browser does. It expects visibleHtml's output, where a `<` in text is escaped,
+ * so every `<` starts a tag.
+ */
+function dropOpenTag(html: string): string {
+  const tag = new RegExp(`</?${TAG_NAME}(?:${TAG_SEP}${ATTRS})?(>|$)`, "g")
+  for (const m of html.matchAll(tag)) {
+    if (m[1] === "") return html.slice(0, m.index)
+  }
+  return html
+}
+
+// Every named character reference that decodes to ASCII. With numeric
+// references, these are all a hiding declaration can be spelled with.
+const ASCII_REFS = new Map(Object.entries({
+  Tab: "\t", NewLine: "\n", excl: "!", quot: '"', QUOT: '"', num: "#", dollar: "$", percnt: "%",
+  amp: "&", AMP: "&", apos: "'", lpar: "(", rpar: ")", ast: "*", midast: "*", plus: "+",
+  comma: ",", period: ".", sol: "/", colon: ":", semi: ";", lt: "<", LT: "<", equals: "=",
+  gt: ">", GT: ">", quest: "?", commat: "@", lsqb: "[", lbrack: "[", bsol: "\\", rsqb: "]",
+  rbrack: "]", Hat: "^", lowbar: "_", UnderBar: "_", grave: "`", DiacriticalGrave: "`",
+  lcub: "{", lbrace: "{", verbar: "|", vert: "|", VerticalLine: "|", rcub: "}", rbrace: "}",
+  fjlig: "fj",
+}))
+
+/**
+ * Decode the character references in an attribute value that can matter to CSS,
+ * as a browser does before CSS reads it. The oldest names also work without
+ * their `;`, unless `=` or a letter or digit follows.
+ */
+function decodeAttrValue(value: string): string {
+  const ref = /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([a-zA-Z][a-zA-Z0-9]*);|(quot|QUOT|amp|AMP|lt|LT|gt|GT)(?![a-zA-Z0-9=]))/g
+  return value.replace(ref, (whole, hex, dec, name, legacy) => {
+    if (name !== undefined || legacy !== undefined) return ASCII_REFS.get(name ?? legacy) ?? whole
+    const cp = hex !== undefined ? parseInt(hex, 16) : parseInt(dec, 10)
+    return String.fromCodePoint(cp > 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? cp : 0xfffd)
+  })
+}
+
+/**
+ * An inline style as the CSS tokenizer splits it: escapes decoded, each comment
+ * read as a space, and strings and unquoted `url(...)` emptied, since nothing
+ * inside them starts a declaration. It reads left to right, one character at a
+ * time, so that a quote or `/*` counts only where a browser counts it, and so
+ * that a long style takes linear time.
+ */
+function readInlineCss(css: string): string {
+  const out: string[] = []
+  const escape = /\\(?:([0-9a-fA-F]{1,6})[\t\n ]?|([^\n])|$)/y
+  const quoteNext = /[\t\n ]*["']/y
+  // The index of the first unescaped `end` (or newline, in a string) from `at` on.
+  const skipTo = (end: string, at: number, inString: boolean): number => {
+    while (at < css.length && css[at] !== end && !(inString && css[at] === "\n")) at += css[at] === "\\" ? 2 : 1
+    return at
+  }
+  let i = 0
+  while (i < css.length) {
+    const c = css[i]
+    if (c === "\\") {
+      // An escaped character is part of a name, whatever it is, so one that
+      // cannot spell a hiding declaration becomes a stand-in letter.
+      escape.lastIndex = i
+      const m = escape.exec(css)
+      const cp = m?.[1] ? parseInt(m[1], 16) : (m?.[2]?.charCodeAt(0) ?? 0)
+      out.push(!m ? c : cp < 0x80 && /[-_a-zA-Z0-9]/.test(String.fromCharCode(cp)) ? String.fromCharCode(cp) : "\ufffd")
+      i = m ? escape.lastIndex : i + 1
+    } else if (c === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2)
+      out.push(" ")
+      i = end < 0 ? css.length : end + 2
+    } else if (c === '"' || c === "'") {
+      // A newline ends a string too, and is not part of it.
+      const end = skipTo(c, i + 1, true)
+      out.push('"')
+      i = css[end] === c ? end + 1 : end
+    } else {
+      out.push(c)
+      i++
+      // `url(` takes everything up to `)`, unless a quoted string follows.
+      quoteNext.lastIndex = i
+      if (c === "(" && /(?:^|[^-_a-zA-Z0-9#@\u0080-\uffff])url\($/i.test(out.slice(-5).join("")) && !quoteNext.test(css)) {
+        i = skipTo(")", i, false)
+      }
+    }
+  }
+  return out.join("")
+}
+
+// A declaration starts the style or follows `;`, or `}` after an at-rule's
+// block. The keyword must end there: `none-block` or `none\9` is another,
+// invalid value, which a browser ignores.
+const HIDING_STYLE = new RegExp(
+  String.raw`(?:^|[;}])${WS}*(?:display${WS}*:${WS}*none|visibility${WS}*:${WS}*hidden|mso-hide${WS}*:${WS}*all)(?![-_a-zA-Z0-9\\]|[^\0-\x7F])`,
+  "i",
+)
+
+/**
+ * Whether an inline style hides its element, read as a browser reads it:
+ * character references decoded first, so `display&#58;none` hides, then CSS's
+ * newlines (a carriage return or form feed is one) and tokens. Brackets are not
+ * tracked, so a hiding declaration inside `(...)` counts, though a browser
+ * ignores it: that drops visible text, the safe side.
+ */
+function isHidingStyle(style: string): boolean {
+  const css = decodeAttrValue(style.replace(/\r\n?/g, "\n")).replace(/\r\n?|\f/g, "\n").replace(/\0/g, "\ufffd")
+  return HIDING_STYLE.test(readInlineCss(css))
+}
 
 /**
  * Drop markup a browser never renders - comments, <script>/<style>/<template>
@@ -152,8 +285,13 @@ const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|ms
  * region that it reads as empty (`<svg/><section hidden/>`,
  * `<section hidden><svg/><section/>`), or nesting deeper than MAX_HIDDEN_DEPTH.
  * No live board page carries hidden elements, so in practice only injected
- * markup reaches that path. A style holding a character reference counts as
- * hiding, since browsers decode more references than decodeHtmlEntities does.
+ * markup reaches that path. HTMLRewriter hands back attribute values
+ * undecoded, so isHidingStyle reads a style as a browser does: Word's
+ * `font-family:&quot;Calibri&quot;` does not hide.
+ *
+ * HTMLRewriter copies a tag left open at the end to the output without calling
+ * a handler, so dropOpenTag removes it afterwards. To tell that tag from text, a
+ * `<` in text (`<textarea>` content, or a stray one in prose) is escaped first.
  *
  * `aria-hidden` is intentionally not treated as hidden: it removes text from
  * the accessibility tree, not from the page.
@@ -162,7 +300,7 @@ export function visibleHtml(html: string): string {
   let open = 0
   let failedClosed = false
   let skipped = 0
-  return new HTMLRewriter()
+  const visible = new HTMLRewriter()
     .on("*", {
       element(el) {
         const tag = el.tagName
@@ -180,7 +318,7 @@ export function visibleHtml(html: string): string {
         const hidden =
           NEVER_RENDERED.has(tag) ||
           el.hasAttribute("hidden") ||
-          (style !== null && (style.includes("&") || HIDDEN_STYLE.test(style)))
+          (style !== null && isHidingStyle(style))
         if (open === 0 && !hidden) return
         if (open === 0) el.remove()
         if (!el.canHaveContent) {
@@ -200,9 +338,13 @@ export function visibleHtml(html: string): string {
     })
     .onDocument({
       comments: (c) => void c.remove(),
-      text: (t) => void ((open > 0 || failedClosed) && t.remove()),
+      text: (t) => {
+        if (open > 0 || failedClosed) t.remove()
+        else if (t.text.includes("<")) t.replace(t.text.replace(/</g, "&lt;"), { html: true })
+      },
     })
     .transform(html)
+  return dropOpenTag(visible)
 }
 
 const JOB_ANCHOR = /<a\b[^>]*href="[^"]*job_details\.php\?id=(\d+)"[^>]*>([\s\S]*?)<\/a>/gi
